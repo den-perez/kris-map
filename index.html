@@ -285,11 +285,13 @@ const thisMonth = () => new Date().getFullYear() * 12 + new Date().getMonth();
 // Filters that aren't a plain column match: start-date windows and "new or updated this week".
 const SPECIAL = {
   Start: (it, v) => { const w = when(it.r['Start Date']), m = thisMonth(); return v === 'started' ? w < m : w >= m && w < m + Number(v); },
-  Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.key) : true,
+  Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.key) || unstarred.has(it.key) : true,
 };
 // Starred projects: kept on this device, per sheet, until unstarred (signing out keeps them).
 const STARS = `stars_${sheet[0]}`;
 let stars = new Set();
+// Unstarred while viewing Starred: they stay listed (to re-star) until the view changes or the data reloads.
+let unstarred = new Set(), keepUnstarred = false;
 try { stars = new Set(JSON.parse(localStorage.getItem(STARS)) || []); } catch (e) { /* bad value: none starred */ }
 
 const pinCache = {};
@@ -412,7 +414,8 @@ map.on('popupopen', e => {
 });
 // Star or unstar a project (from its popup or its list row), then update the open popup, Show dropdown and list.
 function toggleStar(k) {
-  stars.has(k) ? stars.delete(k) : stars.add(k);
+  stars.has(k) ? (stars.delete(k), unstarred.add(k)) : stars.add(k);
+  keepUnstarred = true;
   localStorage.setItem(STARS, JSON.stringify([...stars]));
   const pop = document.querySelector('.leaflet-popup .star');
   if (pop && pop.dataset.k === k) { pop.textContent = stars.has(k) ? '★ Starred' : '☆ Star'; pop.setAttribute('aria-pressed', stars.has(k)); }
@@ -471,6 +474,8 @@ let items = []; // { r, key, marker, layer, text, mark, value }
 
 // Show only pins and list rows that are in a checked tier, pass every dropdown and contain every search word.
 function render() {
+  if (!keepUnstarred) unstarred.clear();
+  keepUnstarred = false;
   const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
   const on = LAYERS.map((_, i) => !!$('tiers').querySelector(`input[value="${i}"]:checked`));
   const picks = [...$('filters').querySelectorAll('select')].map(s => [s.dataset.f, s.value]).filter(([, v]) => v);
@@ -723,9 +728,9 @@ const menu = (f, label, opts, cur) => `<select data-f="${f}" aria-label="${label
   `<option value="${v}"${v && v === cur ? ' selected' : ''}>${text}</option>`).join('') + '</select>';
 function showMenu(cur) {
   const changed = items.filter(it => it.mark).length, starred = items.filter(it => stars.has(it.key)).length;
-  if (!changed && !starred) return '';
+  if (!changed && !starred && cur !== 'starred') return '';
   return menu('Show', 'Show only new or starred projects', [['', 'Any project'],
-    ...(changed ? [['new', `New or updated (${changed})`]] : []), ...(starred ? [['starred', `Starred (${starred})`]] : [])], cur);
+    ...(changed ? [['new', `New or updated (${changed})`]] : []), ...(starred || cur === 'starred' ? [['starred', `Starred (${starred})`]] : [])], cur);
 }
 function special(params) {
   return (items.some(it => isFinite(when(it.r['Start Date']))) ? menu('Start', 'Filter by start date', [['', 'Any start'],
