@@ -108,10 +108,7 @@
   #sort:focus { outline: 2px solid #0288D1; outline-offset: 0; }
   #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
   #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  #csv { margin-left: auto; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  #csv:disabled { color: #999; cursor: default; text-decoration: none; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  #list .starred { color: #F9A825; margin-left: 4px; }
   .leaflet-popup-content .star { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #8D6E00; background: none; border: 0; padding: 0; cursor: pointer; }
   /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
   .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
@@ -133,6 +130,13 @@
   .locate:focus-visible { outline: 2px solid #0288D1; }
   .locate .material-symbols-outlined { font-size: 19px; }
   #list button.selected { background: #e3f0fa; box-shadow: inset 3px 0 #0288D1; }
+  /* Star toggle on the right of each row; the row keeps room for it. */
+  #list li { position: relative; }
+  #list button[data-i] { padding-right: 40px; }
+  #list button.lstar { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    padding: 0; border: 0; border-radius: 50%; font-size: 18px; color: #bbb; background: none; }
+  #list button.lstar:hover, #list button.lstar:focus-visible { color: #F9A825; background: #f4f8fb; }
+  #list button.lstar.on { color: #F9A825; }
   .pin.picked { animation: pick .5s ease-in-out 3; }
   @keyframes pick { 50% { transform: rotate(-45deg) scale(1.35); } }
   @media (prefers-reduced-motion: reduce) { .pin.picked { animation: none; outline: 3px solid #0288D1; } }
@@ -150,8 +154,7 @@
     <option value="start">Start date</option>
     <option value="near">Nearest to me</option>
   </select></label>
-  <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label>
-    <button type="button" id="csv">Download list</button></div>
+  <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -405,13 +408,16 @@ map.on('popupopen', e => {
   const k = star.dataset.k;
   const paint = () => { star.textContent = stars.has(k) ? '★ Starred' : '☆ Star'; star.setAttribute('aria-pressed', stars.has(k)); };
   paint();
-  star.onclick = () => {
-    stars.has(k) ? stars.delete(k) : stars.add(k);
-    localStorage.setItem(STARS, JSON.stringify([...stars]));
-    paint();
-    refreshShowMenu();
-  };
+  star.onclick = () => { toggleStar(k); paint(); };
 });
+// Star or unstar a project (from its popup or its list row), then update the open popup, Show dropdown and list.
+function toggleStar(k) {
+  stars.has(k) ? stars.delete(k) : stars.add(k);
+  localStorage.setItem(STARS, JSON.stringify([...stars]));
+  const pop = document.querySelector('.leaflet-popup .star');
+  if (pop && pop.dataset.k === k) { pop.textContent = stars.has(k) ? '★ Starred' : '☆ Star'; pop.setAttribute('aria-pressed', stars.has(k)); }
+  refreshShowMenu();
+}
 async function share() {
   const url = location.href;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -460,7 +466,6 @@ function normalize(r) {
 const cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true }).addTo(map);
 const tiersKey = `tiers_${sheet[0]}`; // ticked tiers, remembered per sheet on this device
 let items = []; // { r, key, marker, layer, text, mark, value }
-let lastListed = []; // what the list shows (all of it, not just the first LIST_LIMIT), for Download list
 
 // Show only pins and list rows that are in a checked tier, pass every dropdown and contain every search word.
 function render() {
@@ -504,8 +509,6 @@ function render() {
   // "Only what's on the map": the list follows the map as it moves; the pins still show every match.
   const inView = $('inview').checked;
   if (inView) { const box = map.getBounds(); listed = listed.filter(it => box.contains(it.marker.getLatLng())); }
-  lastListed = listed;
-  $('csv').disabled = !listed.length;
   const total = listed.reduce((sum, it) => sum + it.value, 0); // total Project Value of what's listed
   $('count').textContent = !on.some(Boolean) ? 'Select a tier to show projects.'
     : !shown.length && narrowed ? 'No projects match.'
@@ -525,7 +528,9 @@ function render() {
     const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
       it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · ');
     return `<li><button type="button" data-i="${it.i}"><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
-      `<span class="name">${esc(it.r['Name'] || 'Untitled')}${stars.has(it.key) ? '<span class="starred" aria-label="starred">★</span>' : ''}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button></li>`;
+      `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
+      `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
+      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${stars.has(it.key) ? '★' : '☆'}</button></li>`;
   }).join('') + (listed.length > LIST_LIMIT ? `<li class="more">${listed.length - LIST_LIMIT} more on the map. Search to narrow the list.</li>` : '');
   return shown;
 }
@@ -537,6 +542,8 @@ function fit(list) {
 }
 
 $('list').onclick = e => {
+  const s = e.target.closest('button[data-s]');
+  if (s) { toggleStar(items[s.dataset.s].key); $('list').querySelector(`[data-s="${s.dataset.s}"]`)?.focus(); return; }
   const btn = e.target.closest('button[data-i]');
   if (!btn) return;
   const { marker } = items[btn.dataset.i];
@@ -571,22 +578,6 @@ $('inview').onchange = () => render();
 map.on('moveend', () => { if ($('inview').checked) render(); });
 // Names beside the pins from street level in.
 map.on('zoomend', () => map.getContainer().classList.toggle('labels', map.getZoom() >= 15));
-
-// Download list: the listed projects as a spreadsheet (CSV) with the popup's columns.
-$('csv').onclick = () => {
-  const cols = ['Name', ...FIELDS, 'Lat', 'Lng'];
-  const cell = v => {
-    let t = String(v ?? '');
-    if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t; // so Excel doesn't run a cell as a formula
-    return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
-  const csv = [cols, ...lastListed.map(it => cols.map(c => it.r[c]))].map(row => row.map(cell).join(',')).join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); // the BOM makes Excel read it as UTF-8
-  a.download = `${sheet[1]} projects ${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-};
 
 // Go to a place: looks the search text up with OpenStreetMap's free place search (only when the button is pressed),
 // clears the search so the projects around it show, and moves the map there.
