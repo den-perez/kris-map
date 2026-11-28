@@ -109,6 +109,15 @@
   #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
   #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .leaflet-popup-content .edit, .leaflet-popup-content .del { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0078A8; background: none; border: 0; padding: 0; cursor: pointer; }
+  .leaflet-popup-content .del { color: #C62828; }
+  .leaflet-popup-content form { max-height: 60vh; overflow-y: auto; }
+  .leaflet-popup-content form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
+  .leaflet-popup-content form input, .leaflet-popup-content form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
+  .leaflet-popup-content form .msg { color: #C62828; }
+  .leaflet-popup-content form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  .leaflet-popup-content form .save:disabled { opacity: .6; cursor: default; }
+  .leaflet-popup-content form .cancel { margin-left: 10px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   .leaflet-popup-content .star { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #8D6E00; background: none; border: 0; padding: 0; cursor: pointer; }
   /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
   .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
@@ -317,7 +326,8 @@ function popup(r) {
   return `<h3>${esc(r['Name'] || 'Untitled')}</h3><dl>${linkPhones(rows)}</dl>` +
     `<a class="directions" href="https://www.google.com/maps/dir/?api=1&destination=${dest}" target="_blank" rel="noopener">Directions ↗</a>` +
     (r['Address'] ? `<button type="button" class="copy" data-copy="${esc(r['Address'])}">Copy address</button>` : '') +
-    `<button type="button" class="star" data-k="${esc(keyOf(r))}" aria-pressed="false">☆ Star</button>`;
+    `<button type="button" class="star" data-k="${esc(keyOf(r))}" aria-pressed="false">☆ Star</button>` +
+    (canEdit ? '<br><button type="button" class="edit">Edit</button><button type="button" class="del">Delete</button>' : '');
 }
 
 // Turns US phone numbers (512-555-0100, (512) 555 0100, +1 512.555.0100) in escaped HTML into tap-to-call links.
@@ -405,6 +415,15 @@ async function copyText(text, done) {
 map.on('popupopen', e => {
   const btn = e.popup.getElement().querySelector('.copy');
   if (btn) btn.onclick = () => copyText(btn.dataset.copy, 'Address copied.');
+  const it = items.find(x => x.marker === e.popup._source);
+  const edit = e.popup.getElement().querySelector('.edit'), del = e.popup.getElement().querySelector('.del');
+  if (it && edit) edit.onclick = () => editForm(it);
+  if (it && del) del.onclick = async () => {
+    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nThe row is moved to the sheet's Deleted tab.`)) return;
+    del.disabled = true;
+    try { await change({ action: 'delete' }, it); flash('Deleted.'); }
+    catch (err) { del.disabled = false; alert(err.message); }
+  };
   const star = e.popup.getElement().querySelector('.star');
   if (!star) return;
   const k = star.dataset.k;
@@ -412,6 +431,49 @@ map.on('popupopen', e => {
   paint();
   star.onclick = () => { toggleStar(k); paint(); };
 });
+// Editing (sheet editors only; the web app checks again): the popup becomes a form of the columns this sheet has.
+let canEdit = false;
+function editForm(it) {
+  const fields = ['Name', ...FIELDS].filter(f => f === 'Name' || f in it.r);
+  it.marker.setPopupContent('<form><h3>Edit project</h3>' + fields.map(f => `<label>${esc(f)}` +
+    (f === 'Notes' ? `<textarea name="${esc(f)}" rows="3">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
+    '</label>').join('') + '<p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>');
+  const form = it.marker.getPopup().getElement().querySelector('form');
+  const back = () => { it.marker.setPopupContent(popup(it.r)); it.marker.closePopup(); it.marker.openPopup(); };
+  form.querySelector('.cancel').onclick = back;
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const values = {};
+    for (const f of fields) if (form.elements[f].value !== String(it.r[f] ?? '')) values[f] = form.elements[f].value;
+    if (!Object.keys(values).length) return back();
+    form.querySelector('.save').disabled = true;
+    form.querySelector('.msg').textContent = 'Saving…';
+    try { await change({ action: 'edit', values }, it); flash('Saved to the sheet.'); }
+    catch (err) { form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; }
+  };
+  form.elements[0].focus();
+}
+// Sends an edit or delete to the web app, then reloads the sheet so the map shows the result.
+const CHANGE_ERRORS = {
+  'signin': 'Your sign-in ran out. Reload the page and try again.',
+  'not an editor': "Only the sheet's editors can change projects.",
+  'changed': 'This project was changed in the sheet since the map loaded. Reload the page and try again.',
+  'duplicate': 'Two rows in the sheet have this name and address. Change it in the sheet instead.',
+  'formula': 'This row is filled in by a formula. Change it in the sheet instead.',
+};
+async function change(body, it) {
+  const cred = credential();
+  if (!cred) throw new Error(CHANGE_ERRORS.signin);
+  let out;
+  try {
+    const res = await fetch(src, { method: 'POST', body: JSON.stringify({ [cred[0]]: cred[1], ...body,
+      match: { name: it.r['Name'] || '', address: it.r['Address'] || '' } }) });
+    out = await res.json();
+  } catch (e) { throw new Error("Couldn't reach the sheet. Check your connection and try again."); }
+  if (out.error) throw new Error(CHANGE_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+  use(await getData('Please sign in again.'), true);
+}
+
 // Star or unstar a project (from its popup or its list row), then update the open popup, Show dropdown and list.
 function toggleStar(k) {
   stars.has(k) ? (stars.delete(k), unstarred.add(k)) : stars.add(k);
@@ -749,6 +811,7 @@ function refreshShowMenu() {
 // visitor's current view (the address bar follows it) and don't move the map.
 function show(reply, again) {
   const data = rowsOf(reply);
+  canEdit = !!reply?.canEdit;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
     status.textContent = 'The sheet returned no projects. Check its Master tab has an Address column.';
@@ -816,18 +879,22 @@ function show(reply, again) {
 }
 
 if (savedReply) show(savedReply);
+// A fresh reply from the sheet: mark what changed, keep a copy on this device, and show it.
+// `again`: after an edit from this page, so the map is already showing an older copy.
+function use(reply, again) {
+  let before = null;
+  try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
+  noteChanges(before, rowsOf(reply));
+  try { localStorage.setItem(SAVED, JSON.stringify(reply)); }
+  catch (e) { localStorage.removeItem(SAVED); } // too big for this device's storage: just don't keep a copy
+  if (!again && savedReply && JSON.stringify(rowsOf(savedReply)) === JSON.stringify(rowsOf(reply)) &&
+    !!savedReply.canEdit === !!reply.canEdit) trackAge(reply);
+  else show(reply, again || !!savedReply);
+}
 // Offline use: sw.js keeps the page, map code and viewed tiles (not the data, which has its own saved copy).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
-  .then(reply => {
-    let before = null;
-    try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
-    noteChanges(before, rowsOf(reply));
-    try { localStorage.setItem(SAVED, JSON.stringify(reply)); }
-    catch (e) { localStorage.removeItem(SAVED); } // too big for this device's storage: just don't keep a copy
-    if (savedReply && JSON.stringify(rowsOf(savedReply)) === JSON.stringify(rowsOf(reply))) trackAge(reply);
-    else show(reply, !!savedReply);
-  })
+  .then(reply => use(reply, false))
   // A web app error comes back as an HTML page, so res.json() lands here too.
   .catch(err => {
     if (savedReply) { status.textContent = "Couldn't reach the sheet, so this is the copy saved on this device."; return; }

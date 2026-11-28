@@ -25,12 +25,94 @@ function doGet(e) {
   const denied = !email ? { error: 'signin' }
     : !allowedEmails().has(email) ? { error: 'not allowed', email } : null;
   let json = denied ? JSON.stringify(denied) : cachedRowsJson();
-  // A new pass after a Google sign-in, and once a day after that, so regular visitors stay signed in.
-  // The rows JSON is an object ("{...}"), so the pass is spliced in at the front rather than re-parsing it.
-  if (!denied && json[0] === '{' && (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000)) {
-    json = '{"pass":' + JSON.stringify(makePass(email)) + ',' + json.slice(1);
+  // Per-visitor extras are spliced in at the front of the rows JSON (an object, "{...}") rather than re-parsing it:
+  // a new pass after a Google sign-in (and once a day after that, so regular visitors stay signed in), and
+  // canEdit for the sheet's editors, so the map shows them Edit and Delete.
+  if (!denied && json[0] === '{') {
+    const extra = {};
+    if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) extra.pass = makePass(email);
+    if (isEditor(email)) extra.canEdit = true;
+    const head = JSON.stringify(extra).slice(1, -1);
+    if (head) json = '{' + head + ',' + json.slice(1);
   }
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Edits from the map: only for people on the Access tab who are also editors of this spreadsheet (checked here on
+// every request, whatever the map shows). Body (JSON): { pass | token, action: 'edit' | 'delete',
+// match: { name, address } as the map last saw the row, values: { column: text } for edit }.
+// Deleted rows are copied to a "Deleted" tab first, so they can be put back by hand.
+const EDITABLE = PUBLIC_COLUMNS.filter(c => c !== 'Lat' && c !== 'Lng');
+const DELETED_TAB = 'Deleted';
+function doPost(e) {
+  let out;
+  try { out = applyChange(JSON.parse(e.postData.contents)); } catch (err) { out = { error: 'bad request' }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function applyChange(b) {
+  const pass = b.pass ? readPass(b.pass) : null;
+  const email = pass ? pass.e : verifiedEmail(b.token);
+  if (!email) return { error: 'signin' };
+  if (!allowedEmails().has(email) || !isEditor(email)) return { error: 'not an editor' };
+  if (!b.match || typeof b.match.name !== 'string' || typeof b.match.address !== 'string') return { error: 'bad request' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000); // one change at a time, so rows can't shift between finding one and writing it
+  try {
+    const ss = SpreadsheetApp.getActive(), sheet = ss.getSheetByName(TAB);
+    const shown = sheet.getDataRange().getDisplayValues();
+    const header = shown[0].map(h => String(h).trim());
+    // The map calls the name column "Name" and the tier "Tier / Priority" whatever the sheet calls them.
+    const col = c => { const i = header.indexOf(c); return i >= 0 ? i
+      : header.indexOf({ 'Name': 'Project Name', 'Tier / Priority': 'Tier' }[c]); };
+    const nameCol = col('Name'), addrCol = header.indexOf('Address');
+    const clean = v => String(v).trim().replace(/^'/, '');
+    const hits = [];
+    for (let r = 1; r < shown.length; r++) {
+      if (clean(nameCol >= 0 ? shown[r][nameCol] : '') === clean(b.match.name) &&
+        clean(addrCol >= 0 ? shown[r][addrCol] : '') === clean(b.match.address)) hits.push(r + 1);
+    }
+    if (hits.length !== 1) return { error: hits.length ? 'duplicate' : 'changed' };
+    const row = hits[0];
+    if (sheet.getRange(row, 1, 1, header.length).getFormulas()[0].some(Boolean)) return { error: 'formula' };
+
+    if (b.action === 'delete') {
+      let bin = ss.getSheetByName(DELETED_TAB);
+      if (!bin) { bin = ss.insertSheet(DELETED_TAB); bin.appendRow(header.concat('Deleted by', 'Deleted at')); }
+      bin.appendRow(sheet.getRange(row, 1, 1, header.length).getValues()[0].concat(email, new Date()));
+      sheet.deleteRow(row);
+    } else if (b.action === 'edit' && b.values && typeof b.values === 'object') {
+      for (const [c, v] of Object.entries(b.values)) {
+        const i = col(c);
+        if (!EDITABLE.includes(c) || i < 0 || typeof v !== 'string' || v.length > 5000) continue;
+        sheet.getRange(row, i + 1).setValue(v);
+        if (c === 'Address') placeRow(sheet, header, row, v);
+      }
+    } else return { error: 'bad request' };
+    clearMapCache(); // script writes don't fire onEdit
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+// After the map changes an address: new Lat/Lng right away (or "not found", like Fill coordinates).
+function placeRow(sheet, header, row, address) {
+  const latCol = header.indexOf('Lat');
+  if (latCol < 0 || header[latCol + 1] !== 'Lng') return;
+  const ll = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(address);
+  let coords = ['', '']; // blank address, or geocoding failed (e.g. quota): Fill coordinates retries blanks
+  if (ll) coords = [Number(ll[1]), Number(ll[2])];
+  else if (address.trim()) try {
+    const hit = geocodeWithRetry(Maps.newGeocoder().setRegion('us'), address);
+    coords = hit ? [hit.geometry.location.lat, hit.geometry.location.lng] : ['not found', ''];
+  } catch (e) { /* leave blank */ }
+  sheet.getRange(row, latCol + 1, 1, 2).setValues([coords]);
+}
+
+// Owner or editor of this spreadsheet (viewers and commenters aren't).
+function isEditor(email) {
+  const ss = SpreadsheetApp.getActive();
+  return [ss.getOwner(), ...ss.getEditors()].some(u => u && u.getEmail().toLowerCase() === email);
 }
 
 // Pass = base64(JSON {e: email, x: expiry in seconds}) + "." + HMAC signature, made with a secret only this
