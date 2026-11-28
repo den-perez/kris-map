@@ -455,6 +455,8 @@ toggle.onclick = () => setPanel(!panel.classList.contains('open'));
 // Accept either sheet's column names; Address may itself be "lat, lng".
 const COORDS = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/;
 function normalize(r) {
+  // A leading ' that came in with the sheet's text (e.g. 'Jan 2027) would hide the date from the Start filter and show in popups.
+  for (const k in r) if (typeof r[k] === 'string' && r[k][0] === "'") r[k] = r[k].slice(1);
   r['Name'] = r['Name'] || r['Project Name'] || '';
   r['Tier / Priority'] = r['Tier / Priority'] || r['Tier'] || '';
   const m = !isFinite(parseFloat(r.Lat)) && COORDS.exec(r['Address'] || '');
