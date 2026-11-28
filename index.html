@@ -111,7 +111,11 @@
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   .leaflet-popup-content .edit, .leaflet-popup-content .del { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0078A8; background: none; border: 0; padding: 0; cursor: pointer; }
   .leaflet-popup-content .del { color: #C62828; }
-  .leaflet-popup-content form { max-height: 60vh; overflow-y: auto; }
+  .leaflet-popup-content form { max-height: 65vh; overflow-y: auto; }
+  .editpop .leaflet-popup-content { max-width: none; }
+  .editpop .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .editpop .fields .wide { grid-column: 1 / -1; }
+  @media (max-width: 480px) { .editpop .fields { grid-template-columns: 1fr; } }
   .leaflet-popup-content form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
   .leaflet-popup-content form input, .leaflet-popup-content form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
   .leaflet-popup-content form .msg { color: #C62828; }
@@ -435,23 +439,29 @@ map.on('popupopen', e => {
 let canEdit = false;
 function editForm(it) {
   const fields = ['Name', ...FIELDS].filter(f => f === 'Name' || f in it.r);
-  it.marker.setPopupContent('<form><h3>Edit project</h3>' + fields.map(f => `<label>${esc(f)}` +
-    (f === 'Notes' ? `<textarea name="${esc(f)}" rows="3">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
-    '</label>').join('') + '<p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>');
-  const form = it.marker.getPopup().getElement().querySelector('form');
-  const back = () => { it.marker.setPopupContent(popup(it.r)); it.marker.closePopup(); it.marker.openPopup(); };
-  form.querySelector('.cancel').onclick = back;
+  const wide = f => f === 'Name' || f === 'Address' || f === 'Notes';
+  // Its own popup, not the pin's: a pin inside the cluster layer can be redrawn (closing its popup) when the map moves.
+  const box = L.popup({ className: 'editpop', minWidth: Math.min(460, innerWidth - 60), maxWidth: 460,
+    autoClose: false, closeOnClick: false, autoPanPadding: [20, 20] })
+    .setLatLng(it.marker.getLatLng())
+    .setContent('<form><h3>Edit project</h3><div class="fields">' + fields.map(f => `<label${wide(f) ? ' class="wide"' : ''}>${esc(f)}` +
+      (f === 'Notes' ? `<textarea name="${esc(f)}" rows="4">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
+      '</label>').join('') + '</div><p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>');
+  map.closePopup();
+  box.openOn(map);
+  const form = box.getElement().querySelector('form');
+  form.querySelector('.cancel').onclick = () => map.closePopup(box);
   form.onsubmit = async ev => {
     ev.preventDefault();
     const values = {};
     for (const f of fields) if (form.elements[f].value !== String(it.r[f] ?? '')) values[f] = form.elements[f].value;
-    if (!Object.keys(values).length) return back();
+    if (!Object.keys(values).length) return map.closePopup(box);
     form.querySelector('.save').disabled = true;
     form.querySelector('.msg').textContent = 'Saving…';
-    try { await change({ action: 'edit', values }, it); flash('Saved to the sheet.'); }
+    try { await change({ action: 'edit', values }, it); map.closePopup(box); flash('Saved to the sheet.'); }
     catch (err) { form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; }
   };
-  form.elements[0].focus();
+  form.elements[0].focus({ preventScroll: true });
 }
 // Sends an edit or delete to the web app, then reloads the sheet so the map shows the result.
 const CHANGE_ERRORS = {
