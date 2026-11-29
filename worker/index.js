@@ -18,14 +18,15 @@ export default {
     if (req.method === 'POST' && url.pathname === '/push') return push(req, env, sheet);
     if (req.method !== 'GET') return reply('{"error":"bad request"}', 405);
 
-    const stored = await env.DATA.get('sheet:' + sheet);
-    if (!stored) return reply('{"error":"no data"}', 503); // this sheet hasn't pushed yet
-    const cut = stored.indexOf('\n'); // JSON never contains a raw newline, so this splits head from rows
-    const { access, editors } = JSON.parse(stored.slice(0, cut));
+    // Sign-in first, so junk requests are turned away before the (large) stored copy is read.
     const p = url.searchParams;
     const pass = p.get('pass') ? await readPass(p.get('pass'), env) : null;
     const email = pass ? pass.e : await verifiedEmail(p.get('token'));
     if (!email) return reply('{"error":"signin"}');
+    const stored = await env.DATA.get('sheet:' + sheet);
+    if (!stored) return reply('{"error":"no data"}', 503); // this sheet hasn't pushed yet
+    const cut = stored.indexOf('\n'); // JSON never contains a raw newline, so this splits head from rows
+    const { access, editors } = JSON.parse(stored.slice(0, cut));
     if (!access.includes(email)) return reply(JSON.stringify({ error: 'not allowed', email }));
 
     // Same extras as the web app: a new pass (after a Google sign-in, then daily), and canEdit for sheet editors.
@@ -57,7 +58,7 @@ async function push(req, env, sheet) {
 
 // Asks Google whether the sign-in token is genuine, unexpired and made for this map; returns its email or ''.
 async function verifiedEmail(token) {
-  if (!token) return '';
+  if (!token || token.split('.').length !== 3) return ''; // not a Google sign-in token: don't ask Google
   const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token));
   if (!res.ok) return '';
   const t = await res.json();
