@@ -60,6 +60,7 @@
   #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
     padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
   #list button:hover, #list button:focus-visible { background: #f4f8fb; }
+  #list button.hot { background: #f4f8fb; box-shadow: inset 0 0 0 1px #B0BEC5; } /* the pin under the mouse */
   #list button:focus-visible { outline: 2px solid #0288D1; outline-offset: -2px; }
   #list .swatch { margin-top: 5px; }
   #list .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; text-wrap: pretty; }
@@ -236,6 +237,7 @@
   html.dark #who { border-top-color: #2E353A; }
   html.dark #list button { border-bottom-color: #2A3035; }
   html.dark #list button:hover,
+  html.dark #list button.hot,
   html.dark #list button:focus-visible,
   html.dark #list button.lstar:hover,
   html.dark #list button.lstar:focus-visible { background: #2A3238; }
@@ -730,6 +732,7 @@ toggle.onclick = () => setPanel(!panel.classList.contains('open'));
 // on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
 const detail = $('detail'), grab = detail.querySelector('.grab');
 let shownItem = null, returnFocus = null;
+let picked = null; // key of the project last shown in the details; its list row stays highlighted after Back to the list
 // An icon swap rather than a class, because the cluster layer rebuilds a pin's element when it zooms in or out.
 function setActive(it, on) {
   it.marker.setIcon(pin(it.layer, iconFor(it.r), it.mark, it.r['Name'], on));
@@ -740,6 +743,9 @@ function openDetail(it, refresh) { // refresh: the same project's rows were relo
   if (shownItem && shownItem !== it) setActive(shownItem, false);
   shownItem = it;
   setActive(it, true);
+  picked = it.key;
+  $('list').querySelector('.selected')?.classList.remove('selected');
+  $('list').querySelector(`[data-i="${it.i}"]`)?.classList.add('selected');
   editing = false;
   const r = it.r, [label, bg, fg] = LAYERS[it.layer];
   const wide = f => f === 'Address' || f === 'General Contractor';
@@ -927,7 +933,7 @@ function render() {
   $('list').innerHTML = listed.slice(0, LIST_LIMIT).map(it => {
     const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
       LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
-    return `<li><button type="button" data-i="${it.i}"><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
+    return `<li><button type="button" data-i="${it.i}"${it.key === picked ? ' class="selected"' : ''}><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
       `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
       `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
       `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.key))}</button></li>`;
@@ -948,8 +954,6 @@ $('list').onclick = e => {
   const btn = e.target.closest('button[data-i]');
   if (!btn) return;
   const { marker } = items[btn.dataset.i];
-  $('list').querySelector('.selected')?.classList.remove('selected');
-  btn.classList.add('selected');
   if (narrow.matches) setPanel(false);
   // The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then show its details and make it bounce.
   cluster.zoomToShowLayer(marker, () => {
@@ -1172,6 +1176,11 @@ function show(reply, again) {
     const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
     const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
     marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
+    marker.on('mouseover mouseout', e => { // hovering a pin lights up its list row
+      const row = $('list').querySelector(`[data-i="${it.i}"]`);
+      row?.classList.toggle('hot', e.type === 'mouseover');
+      if (e.type === 'mouseover') row?.scrollIntoView({ block: 'nearest' });
+    });
     items.push(it);
   }
   // List order: tier, then biggest project value first.
