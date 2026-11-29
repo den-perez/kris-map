@@ -23,7 +23,7 @@ list, so color is never the only signal.
 - **New/changed this week:** `#FFD600` dot on the pin; `#FFF3C4` / `#5D4300` "New" chip in the list.
 - **Starred:** gold `#8D6E00` (dark mode `#F2C94C`); off `#757575`.
 
-Interface, light / dark (dark follows the device setting):
+Interface, light / dark. Dark follows the device setting unless the footer's **Theme** button (Auto → Light → Dark, remembered per device) picks one:
 
 | Role | Light | Dark |
 |---|---|---|

@@ -223,44 +223,97 @@
     #panel.open + #toggle { top: auto; left: auto; right: calc(8px + env(safe-area-inset-right)); bottom: calc(32px + env(safe-area-inset-bottom)); }
   }
 
-  /* Dark mode follows the phone or computer setting. Pins and cluster bubbles keep their colors; the street map is
+  /* Dark mode follows the phone or computer setting unless the footer's Theme button picks one (html gets class "dark"). Pins and cluster bubbles keep their colors; the street map is
      inverted and dimmed (satellite stays as it is). Text pairs are 4.5:1 or better on these surfaces. */
-  :root { color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) {
-    body { color: #E8EAED; background: #15191C; }
-    #panel { background: #1E2327; border-right-color: #3B444B; }
-    #sheet, #q, #filters select, #sort, .leaflet-popup-content form input, .leaflet-popup-content form textarea {
-      background: #262C31; color: #E8EAED; border-color: #3B444B; }
-    #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
-    #tiers .n, #count, #list .meta, #list .more, #who, #sortrow, .leaflet-popup-content dt,
-    .leaflet-popup-content form label, .leaflet-popup-content form .msg { color: #A7B0B7; }
-    #listtools { color: #C9CED3; }
-    #count { border-bottom-color: #2E353A; }
-    #who { border-top-color: #2E353A; }
-    #list button { border-bottom-color: #2A3035; }
-    #list button:hover, #list button:focus-visible, #list button.lstar:hover, #list button.lstar:focus-visible { background: #2A3238; }
-    #list button.selected { background: #1C3A50; box-shadow: inset 0 0 0 1px #3D7FB0; }
-    #list button.lstar { color: #9AA3AA; }
-    #list button.lstar.on, #list button.lstar:hover, #list button.lstar:focus-visible, .leaflet-popup-content .star { color: #F2C94C; }
-    #optbtn, #all button, #who button, #count .place, #count .clear, .leaflet-popup-content .copy, .leaflet-popup-content .edit,
-    .leaflet-popup-content form .cancel, .leaflet-popup-content a, .leaflet-control-attribution a { color: #5CC2F5; }
-    .leaflet-popup-content .del, .leaflet-popup-content form .msg.err { color: #EF9A9A; }
-    #optbtn:focus-visible, #all button:focus-visible, #list button:focus-visible, #shut:focus-visible, .basemap:focus-visible,
-    .locate:focus-visible, #q:focus, #sheet:focus, #sort:focus, #filters select:focus { outline-color: #5CC2F5; }
-    #toggle, #shut, #status, #signin, .legend, .basemap, .locate, .leaflet-bar a, .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: #262C31; color: #E8EAED; border-color: #3B444B; }
-    #shut:hover, .basemap:hover, .locate:hover, .leaflet-bar a:hover { background: #2F363C; }
-    .leaflet-bar a { border-bottom-color: #3B444B; }
-    .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
-    .leaflet-container { background: #15191C; }
-    .leaflet-container a.leaflet-popup-close-button { color: #A7B0B7; }
-    .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
-    .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
-    .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
-    .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
-  }
+  html.dark { color-scheme: dark; }
+  html.dark body { color: #E8EAED; background: #15191C; }
+  html.dark #panel { background: #1E2327; border-right-color: #3B444B; }
+  html.dark #sheet,
+  html.dark #q,
+  html.dark #filters select,
+  html.dark #sort,
+  html.dark .leaflet-popup-content form input,
+  html.dark .leaflet-popup-content form textarea {
+    background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
+  html.dark #tiers .n,
+  html.dark #count,
+  html.dark #list .meta,
+  html.dark #list .more,
+  html.dark #who,
+  html.dark #sortrow,
+  html.dark .leaflet-popup-content dt,
+  html.dark .leaflet-popup-content form label,
+  html.dark .leaflet-popup-content form .msg { color: #A7B0B7; }
+  html.dark #listtools { color: #C9CED3; }
+  html.dark #count { border-bottom-color: #2E353A; }
+  html.dark #who { border-top-color: #2E353A; }
+  html.dark #list button { border-bottom-color: #2A3035; }
+  html.dark #list button:hover,
+  html.dark #list button:focus-visible,
+  html.dark #list button.lstar:hover,
+  html.dark #list button.lstar:focus-visible { background: #2A3238; }
+  html.dark #list button.selected { background: #1C3A50; box-shadow: inset 0 0 0 1px #3D7FB0; }
+  html.dark #list button.lstar { color: #9AA3AA; }
+  html.dark #list button.lstar.on,
+  html.dark #list button.lstar:hover,
+  html.dark #list button.lstar:focus-visible,
+  html.dark .leaflet-popup-content .star { color: #F2C94C; }
+  html.dark #optbtn,
+  html.dark #all button,
+  html.dark #who button,
+  html.dark #count .place,
+  html.dark #count .clear,
+  html.dark .leaflet-popup-content .copy,
+  html.dark .leaflet-popup-content .edit,
+  html.dark .leaflet-popup-content form .cancel,
+  html.dark .leaflet-popup-content a,
+  html.dark .leaflet-control-attribution a { color: #5CC2F5; }
+  html.dark .leaflet-popup-content .del,
+  html.dark .leaflet-popup-content form .msg.err { color: #EF9A9A; }
+  html.dark #optbtn:focus-visible,
+  html.dark #all button:focus-visible,
+  html.dark #list button:focus-visible,
+  html.dark #shut:focus-visible,
+  html.dark .basemap:focus-visible,
+  html.dark .locate:focus-visible,
+  html.dark #q:focus,
+  html.dark #sheet:focus,
+  html.dark #sort:focus,
+  html.dark #filters select:focus { outline-color: #5CC2F5; }
+  html.dark #toggle,
+  html.dark #shut,
+  html.dark #status,
+  html.dark #signin,
+  html.dark .legend,
+  html.dark .basemap,
+  html.dark .locate,
+  html.dark .leaflet-bar a,
+  html.dark .leaflet-popup-content-wrapper,
+  html.dark .leaflet-popup-tip {
+    background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #shut:hover,
+  html.dark .basemap:hover,
+  html.dark .locate:hover,
+  html.dark .leaflet-bar a:hover { background: #2F363C; }
+  html.dark .leaflet-bar a { border-bottom-color: #3B444B; }
+  html.dark .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
+  html.dark .leaflet-container { background: #15191C; }
+  html.dark .leaflet-container a.leaflet-popup-close-button { color: #A7B0B7; }
+  html.dark .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
+  html.dark .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
+  html.dark .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
+  html.dark .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
+<script>
+// Theme: '' follows the device, or 'light' / 'dark' from the footer's Theme button. Runs before the page draws, so no flash.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (localStorage.getItem('theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+const applyTheme = () => document.documentElement.classList.toggle('dark', isDark());
+applyTheme();
+darkQuery.addEventListener('change', applyTheme);
+</script>
 </head>
 <body>
 <h1 class="sr-only">Projects map</h1>
@@ -874,7 +927,7 @@ async function signIn(message) {
     status.textContent = '';
     $('signin-msg').textContent = message;
     $('signin').hidden = false;
-    google.accounts.id.renderButton($('gbtn'), { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
+    google.accounts.id.renderButton($('gbtn'), { theme: isDark() ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
     $('signin').focus(); // keyboard users start on the sign-in box; Tab reaches Google's button
     google.accounts.id.prompt(); // one-tap: signs a returning visitor straight back in
   });
@@ -898,8 +951,17 @@ async function getData(message, first) {
   }
   if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
   const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
-  $('who').innerHTML = `<span id="age"></span>Signed in as ${esc(email)} · <button type="button" id="signout">Sign out</button>`;
+  $('who').innerHTML = `<span id="age"></span>Signed in as ${esc(email)} · <button type="button" id="signout">Sign out</button> · <button type="button" id="theme"></button>`;
   $('who').hidden = false;
+  // Theme button: Auto → Light → Dark. The label names the current setting.
+  const THEMES = ['', 'light', 'dark'], NAMES = { '': 'Auto', light: 'Light', dark: 'Dark' };
+  const showTheme = () => { $('theme').textContent = 'Theme: ' + NAMES[localStorage.getItem('theme') || '']; };
+  $('theme').onclick = () => {
+    const next = THEMES[(THEMES.indexOf(localStorage.getItem('theme') || '') + 1) % 3];
+    if (next) localStorage.setItem('theme', next); else localStorage.removeItem('theme');
+    applyTheme(); showTheme();
+  };
+  showTheme();
   $('signout').onclick = () => { localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
   return data;
 }
