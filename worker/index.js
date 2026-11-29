@@ -5,7 +5,7 @@
 //        body: {"access":[emails],"editors":[emails]} + "\n" + {"updated":…,"rows":[…]}
 // Settings: PASS_SECRET (a secret) must equal PASS_SECRET in every sheet's script properties, so a pass made here
 // also works for edits there. DATA is a KV namespace; the free plan allows 1,000 writes a day, so sheets push at
-// most every 5 minutes.
+// most once a minute, and every 5 minutes after a busy day's first 400 (see pushIfChanged in apps-script.gs).
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
 const SHEET = /^[a-z0-9-]{1,32}$/;

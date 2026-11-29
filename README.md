@@ -61,7 +61,7 @@ Rows whose address can't be found get `not found` in `Lat`. Fix the address, cle
 
 ### Fast loading (Cloudflare Worker)
 
-The sheet's web app takes 5–20 seconds to answer, so the map can read from a small Cloudflare Worker (`worker/index.js`) instead, which answers in well under a second. Each sheet's script pushes the Worker a copy of the map's columns, the Access tab and the sheet's editors. The Worker checks sign-ins and passes exactly as the web app does. Edits and deletes from the map still go to the web app, which pushes the new rows at once. Typed sheet edits reach the map within 5 minutes, and changes nothing sees (sharing, other tools) within an hour. Removing someone from the Access tab also takes up to 5 minutes. Free plan limits (100,000 reads and 1,000 writes a day) are well above what the map uses.
+The sheet's web app takes 5–20 seconds to answer, so the map can read from a small Cloudflare Worker (`worker/index.js`) instead, which answers in well under a second. Each sheet's script pushes the Worker a copy of the map's columns, the Access tab and the sheet's editors. The Worker checks sign-ins and passes exactly as the web app does. Edits and deletes from the map still go to the web app, which pushes the new rows at once. Typed sheet edits reach the map in about 1–2 minutes (a check every minute, plus up to a minute for Cloudflare to drop its old copy), and changes nothing sees (sharing, other tools) within an hour. Removing someone from the Access tab takes about as long. After 400 pushes in a day a sheet slows to one every 5 minutes, so both sheets stay under the free 1,000 writes a day. Free plan limits (100,000 reads and 1,000 writes a day) are well above what the map uses.
 
 Setup, once:
 
@@ -70,7 +70,7 @@ Setup, once:
 3. **Workers & Pages → Create → Worker** (e.g. `kris-map-data`) → **Edit code**: paste `worker/index.js` → **Deploy**.
 4. In the Worker's **Settings → Bindings**, add the KV namespace with the name `DATA`. Under **Settings → Variables and Secrets**, add a **Secret** `PASS_SECRET` with the value from step 1. Note the Worker's URL (`https://kris-map-data.<account>.workers.dev`).
 5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `index.html` (`austin` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
-6. In each sheet: reload, then **Map → Connect to the fast map** and allow the permissions it asks for. It pushes the first copy and checks for changes every 5 minutes after that.
+6. In each sheet: reload, then **Map → Connect to the fast map** and allow the permissions it asks for. It pushes the first copy and checks for changes every minute after that. Run it again after pasting a newer `apps-script.gs`, so the check runs on the current timing.
 7. Put the Worker's URL in `WORKER` near the top of `index.html` and push. Until then the map keeps reading from the web apps.
 
 ## What the map can see

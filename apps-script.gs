@@ -50,7 +50,7 @@ function doPost(e) {
   let text = JSON.stringify(out);
   if (out.ok) {
     // The new rows go to the Worker now, and straight back to this editor, whose next Worker read could be a minute stale.
-    try { pushToMap(); } catch (err) { /* DIRTY stays set, so the 5-minute trigger retries */ }
+    try { pushToMap(); } catch (err) { /* DIRTY stays set, so the next check retries */ }
     text = '{"ok":true,"canEdit":true,' + cachedRowsJson().slice(1);
   }
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
@@ -239,21 +239,28 @@ function pushToMap() {
   });
   if (res.getResponseCode() !== 200) throw new Error(`Map push failed (${res.getResponseCode()}): ${res.getContentText().slice(0, 200)}`);
   props.setProperty('PUSHED_AT', String(Date.now()));
+  const today = new Date().toISOString().slice(0, 10); // UTC, the day Cloudflare's write limit resets on
+  props.setProperty('PUSH_COUNT', String(props.getProperty('PUSH_DAY') === today ? Number(props.getProperty('PUSH_COUNT')) + 1 : 1));
+  props.setProperty('PUSH_DAY', today);
   if (props.getProperty('DIRTY') === dirty) props.deleteProperty('DIRTY'); // an edit made during the push stays pending
   return true;
 }
-// Every 5 minutes: pushes after edits, and hourly anyway for changes no trigger sees (sharing, other scripts).
-// 5 minutes keeps both sheets under the Worker's free 1,000 writes a day even with edits all day.
+// Every minute: pushes after edits, and hourly anyway for changes no trigger sees (sharing, other scripts).
+// The Worker's free plan allows 1,000 writes a day for both sheets, so after PUSH_LIMIT pushes in a (UTC) day this
+// sheet waits 5 minutes between pushes; even edits all day then stay under the limit.
+const PUSH_LIMIT = 400;
 function pushIfChanged() {
   const props = PropertiesService.getScriptProperties();
-  if (props.getProperty('DIRTY') || Date.now() - Number(props.getProperty('PUSHED_AT') || 0) > 3600000) pushToMap();
+  const since = Date.now() - Number(props.getProperty('PUSHED_AT') || 0);
+  const busy = props.getProperty('PUSH_DAY') === new Date().toISOString().slice(0, 10) && Number(props.getProperty('PUSH_COUNT')) >= PUSH_LIMIT;
+  if ((props.getProperty('DIRTY') && (!busy || since > 5 * 60000)) || since > 3600000) pushToMap();
 }
 function connectMap() {
   const ui = SpreadsheetApp.getUi();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'pushIfChanged').forEach(t => ScriptApp.deleteTrigger(t));
   if (!pushToMap()) return ui.alert('Add WORKER_URL and SHEET_KEY in Project Settings → Script properties first.');
-  ScriptApp.newTrigger('pushIfChanged').timeBased().everyMinutes(5).create();
-  ui.alert('Connected. The map now loads from the Worker; sheet edits reach it within 5 minutes, map edits at once.');
+  ScriptApp.newTrigger('pushIfChanged').timeBased().everyMinutes(1).create();
+  ui.alert('Connected. The map now loads from the Worker; sheet edits reach it in about a minute, map edits at once.');
 }
 
 function readRows() {
