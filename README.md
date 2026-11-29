@@ -90,7 +90,7 @@ The sign-in button needs an OAuth client ID from Google Cloud:
 
 ## Pins
 
-- Layers come from `Record Type` and `Tier / Priority`: Tier 1–4, Facility Accounts, Contractors. A row whose `Status` contains "Completed" or "Cancelled" goes to the Completed/Cancelled layer instead. Empty layers are hidden. Pin colors come from the Okabe-Ito palette so they stay distinct for color-blind viewers: Tier 1 vermillion, Tier 2 amber, Tier 3 green, Tier 4 blue, Facility Accounts pink-purple, Contractors black, Completed/Cancelled light gray. Cluster bubbles are a neutral slate so they don't read as a tier. List rows also name the tier in words.
+- Layers come from `Record Type` and `Tier / Priority`: Tier 1–4, Facility Accounts, Contractors. A row whose `Status` contains "Completed" or "Cancelled" goes to the Completed/Cancelled layer instead. Empty layers are hidden. Pin colors come from the Okabe-Ito palette so they stay distinct for color-blind viewers: Tier 1 vermillion, Tier 2 amber, Tier 3 green, Tier 4 blue, Facility Accounts pink-purple, Contractors black, Completed/Cancelled light gray. Cluster bubbles are white with a dark ring, so they don't read as a tier or as a Contractors pin. List rows also name the tier in words.
 - The icon inside each pin comes from `Category` (factory for Manufacturing, school for Education, and so on).
 
 ### Choosing an icon for a row

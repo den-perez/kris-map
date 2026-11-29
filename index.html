@@ -82,11 +82,12 @@
   .pin .material-symbols-outlined { transform: rotate(45deg); font-size: 17px; }
   /* Hovering a project in the list: its pin (or the bubble it's in) grows and comes to the front. */
   .pin, .marker-cluster div { transition: transform .12s ease-out; }
-  /* Neutral cluster bubbles (the plugin's green/yellow/orange would read as pin colors); size still shows the count. */
-  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(55, 71, 79, .25); }
-  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: rgba(55, 71, 79, .92); color: #fff; }
+  /* White cluster bubbles with a dark ring: no pin is white, so a bubble never reads as a tier or as a black Contractors pin. */
+  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(55, 71, 79, .22); }
+  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: #fff; color: #263238;
+    box-shadow: inset 0 0 0 2px #455A64; font-weight: 600; }
   .hovered .pin { transform: rotate(-45deg) scale(1.4); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.6); }
-  .marker-cluster.hovered div { transform: scale(1.35); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
+  .marker-cluster.hovered div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   .leaflet-popup-content { max-width: 320px; }
   .leaflet-popup-content h3 { margin: 0 0 6px; font-size: 15px; }
   .leaflet-popup-content dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
