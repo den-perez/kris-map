@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="">
-<!-- Only the icons in ICONS below are downloaded, plus my_location for the locate button. Keep this list in sync with ICONS (alphabetical). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=account_balance,apartment,bed,bolt,church,circle,construction,corporate_fare,directions_bus,dns,engineering,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,shopping_cart,solar_power,stadium,store,train,warehouse,water_drop&display=block">
+<!-- Only the icons in ICONS below are downloaded, plus my_location for the locate button and star for the star toggles. Keep this list in sync with ICONS (alphabetical). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,church,circle,construction,corporate_fare,directions_bus,dns,engineering,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
 <style>
   html, body { height: 100%; margin: 0; }
   body { font: 14px/1.4 system-ui, -apple-system, sans-serif; display: flex; color: #222; }
@@ -77,6 +77,8 @@
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #0003; flex: none; }
   .pin { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
     display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); box-sizing: border-box; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 1; } /* filled icons; .hollow is the outline */
+  .material-symbols-outlined.hollow { font-variation-settings: 'FILL' 0; }
   .pin .material-symbols-outlined { transform: rotate(45deg); font-size: 17px; }
   /* Hovering a project in the list: its pin (or the bubble it's in) grows and comes to the front. */
   .pin, .marker-cluster div { transition: transform .12s ease-out; }
@@ -98,6 +100,7 @@
   #signin { position: fixed; z-index: 1003; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
     box-sizing: border-box; padding: 20px; background: #fff; border-radius: 10px; box-shadow: 0 4px 24px rgba(0,0,0,.25); text-align: center; }
   #signin p { margin: 0 0 14px; }
+  #signin:focus { outline: none; } /* focused only so Tab starts here; it isn't a control itself */
   #gbtn { display: flex; justify-content: center; min-height: 44px; }
   #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   #filters:empty { display: none; }
@@ -129,6 +132,7 @@
   .leaflet-popup-content form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
   .leaflet-popup-content form .save:disabled { opacity: .6; cursor: default; }
   .leaflet-popup-content form .cancel { margin-left: 10px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
+  .leaflet-popup-content .star .material-symbols-outlined { font-size: 18px; vertical-align: -4px; }
   .leaflet-popup-content .star { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #8D6E00; background: none; border: 0; padding: 0; cursor: pointer; }
   /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
   .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
@@ -149,12 +153,12 @@
   .locate:hover { background: #f4f4f4; }
   .locate:focus-visible { outline: 2px solid #0288D1; }
   .locate .material-symbols-outlined { font-size: 19px; }
-  #list button.selected { background: #e3f0fa; box-shadow: inset 3px 0 #0288D1; }
+  #list button.selected { background: #e3f0fa; box-shadow: inset 0 0 0 1px #90CAF9; }
   /* Star toggle on the right of each row; the row keeps room for it. */
   #list li { position: relative; }
   #list button[data-i] { padding-right: 40px; }
   #list button.lstar { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-    padding: 0; border: 0; border-radius: 50%; font-size: 18px; color: #757575; background: none; }
+    padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: #757575; background: none; }
   #list button.lstar:hover, #list button.lstar:focus-visible { color: #8D6E00; background: #f4f8fb; }
   #list button.lstar.on { color: #8D6E00; } /* same gold as the popup's star; meets 3:1 on white */
   .pin.picked { animation: pick .5s ease-in-out 3; }
@@ -167,6 +171,11 @@
     .leaflet-popup-content .directions, .leaflet-popup-content .copy, .leaflet-popup-content .star,
     .leaflet-popup-content .edit, .leaflet-popup-content .del { padding: 12px 0; margin-top: 0; }
     .leaflet-popup-content form .save, .leaflet-popup-content form .cancel { min-height: 44px; }
+  }
+  @media (pointer: coarse) {
+    .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    .locate { width: 44px; height: 44px; }
+    .basemap { height: 44px; padding: 0 12px; font-size: 13px; }
   }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
@@ -192,7 +201,7 @@
 <button id="toggle" type="button" aria-controls="panel" aria-expanded="false">List</button>
 <main id="map" aria-label="Map of projects"></main>
 <div id="status" role="status">Loading sheet…</div>
-<div id="signin" hidden role="dialog" aria-labelledby="signin-msg"><p id="signin-msg"></p><div id="gbtn"></div></div>
+<div id="signin" hidden role="dialog" aria-labelledby="signin-msg" tabindex="-1"><p id="signin-msg"></p><div id="gbtn"></div></div>
 <script>
 // Sheets in the switcher: [key used in ?sheet=, label, web app URL from that sheet's Apps Script deployment].
 // The first one is the default. The web app returns only the map's columns, so the sheet itself stays private.
@@ -344,6 +353,9 @@ function pin(layer, icon, mark, name) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Star toggles: the icon font's star, outlined when off. The button's text or aria-label carries the meaning.
+const starIcon = on => `<span class="material-symbols-outlined${on ? '' : ' hollow'}" aria-hidden="true">star</span>`;
+const starLabel = on => starIcon(on) + (on ? ' Starred' : ' Star');
 function popup(r) {
   const rows = FIELDS.filter(f => String(r[f] || '').trim())
     .map(f => `<dt>${esc(f)}</dt><dd>${esc(r[f])}</dd>`).join('');
@@ -351,7 +363,7 @@ function popup(r) {
   return `<h3>${esc(r['Name'] || 'Untitled')}</h3><dl>${linkPhones(rows)}</dl>` +
     `<a class="directions" href="https://www.google.com/maps/dir/?api=1&destination=${dest}" target="_blank" rel="noopener">Directions ↗</a>` +
     (r['Address'] ? `<button type="button" class="copy" data-copy="${esc(r['Address'])}">Copy address</button>` : '') +
-    `<button type="button" class="star" data-k="${esc(keyOf(r))}" aria-pressed="false">☆ Star</button>` +
+    `<button type="button" class="star" data-k="${esc(keyOf(r))}" aria-pressed="false">${starLabel(false)}</button>` +
     (canEdit ? '<br><button type="button" class="edit">Edit</button><button type="button" class="del">Delete</button>' : '');
 }
 
@@ -458,7 +470,7 @@ map.on('popupopen', e => {
   const star = e.popup.getElement().querySelector('.star');
   if (!star) return;
   const k = star.dataset.k;
-  const paint = () => { star.textContent = stars.has(k) ? '★ Starred' : '☆ Star'; star.setAttribute('aria-pressed', stars.has(k)); };
+  const paint = () => { star.innerHTML = starLabel(stars.has(k)); star.setAttribute('aria-pressed', stars.has(k)); };
   paint();
   star.onclick = () => { toggleStar(k); paint(); };
 });
@@ -518,7 +530,7 @@ function toggleStar(k) {
   keepUnstarred = true;
   localStorage.setItem(STARS, JSON.stringify([...stars]));
   const pop = document.querySelector('.leaflet-popup .star');
-  if (pop && pop.dataset.k === k) { pop.textContent = stars.has(k) ? '★ Starred' : '☆ Star'; pop.setAttribute('aria-pressed', stars.has(k)); }
+  if (pop && pop.dataset.k === k) { pop.innerHTML = starLabel(stars.has(k)); pop.setAttribute('aria-pressed', stars.has(k)); }
   refreshShowMenu();
 }
 async function share() {
@@ -637,7 +649,7 @@ function render() {
     return `<li><button type="button" data-i="${it.i}"><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
       `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
       `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
-      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${stars.has(it.key) ? '★' : '☆'}</button></li>`;
+      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.key))}</button></li>`;
   }).join('') + (listed.length > LIST_LIMIT ? `<li class="more">${listed.length - LIST_LIMIT} more on the map. Search to narrow the list.</li>` : '');
   return shown;
 }
@@ -752,6 +764,7 @@ async function signIn(message) {
     $('signin-msg').textContent = message;
     $('signin').hidden = false;
     google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with' });
+    $('signin').focus(); // keyboard users start on the sign-in box; Tab reaches Google's button
     google.accounts.id.prompt(); // one-tap: signs a returning visitor straight back in
   });
 }
