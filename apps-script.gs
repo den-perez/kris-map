@@ -31,7 +31,7 @@ function doGet(e) {
   if (!denied && json[0] === '{') {
     const extra = {};
     if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) extra.pass = makePass(email);
-    if (isEditor(email)) extra.canEdit = true;
+    if (isEditor(email, true)) extra.canEdit = true;
     const head = JSON.stringify(extra).slice(1, -1);
     if (head) json = '{' + head + ',' + json.slice(1);
   }
@@ -110,9 +110,17 @@ function placeRow(sheet, header, row, address) {
 }
 
 // Owner or editor of this spreadsheet (viewers and commenters aren't).
-function isEditor(email) {
-  const ss = SpreadsheetApp.getActive();
-  return [ss.getOwner(), ...ss.getEditors()].some(u => u && u.getEmail().toLowerCase() === email);
+// `cached`: page loads reuse the list for CACHE_SECONDS, since asking Drive is slow. It only decides whether the map
+// shows Edit; doPost asks Drive every time, so a removed editor can't change anything.
+function isEditor(email, cached) {
+  const cache = cached && CacheService.getScriptCache();
+  let list = cache && cache.get('editors');
+  if (!list) {
+    const ss = SpreadsheetApp.getActive();
+    list = [ss.getOwner(), ...ss.getEditors()].filter(Boolean).map(u => u.getEmail().toLowerCase()).join('\n');
+    if (cache) cache.put('editors', list, CACHE_SECONDS);
+  }
+  return list.split('\n').includes(email);
 }
 
 // Pass = base64(JSON {e: email, x: expiry in seconds}) + "." + HMAC signature, made with a secret only this

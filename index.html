@@ -836,7 +836,7 @@ function show(reply, again) {
     const lat = parseFloat(r.Lat), lng = parseFloat(r.Lng);
     if (!isFinite(lat) || !isFinite(lng)) { missing++; continue; }
     const key = keyOf(r), layer = layerFor(r), mark = marks[key]?.[0];
-    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name']), title: r['Name'] || '' }).bindPopup(popup(r));
+    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name']), title: r['Name'] || '' }).bindPopup(() => popup(r)); // built when opened, not for every pin up front
     const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
     items.push({ r, key, marker, layer, text, mark, value: dollars(r['Project Value']) });
   }
