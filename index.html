@@ -720,7 +720,9 @@ $('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.ta
 
 // Small screens: the panel slides over the map.
 const narrow = matchMedia('(max-width: 700px)');
-function setPanel(open) { panel.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); toggle.textContent = open ? 'Map' : 'List'; }
+function setPanel(open) {
+  if (open) closeDetail(); // the list drawer replaces a project's bottom sheet
+  panel.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); toggle.textContent = open ? 'Map' : 'List'; }
 toggle.onclick = () => setPanel(!panel.classList.contains('open'));
 // Project details (pins and list rows open them): over the side panel on desktop, with Back returning to the list;
 // on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
