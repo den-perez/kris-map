@@ -59,6 +59,20 @@ Rows whose address can't be found get `not found` in `Lat`. Fix the address, cle
 
 **Caching:** the web app keeps a copy of the data for 10 minutes so most map loads skip reading the sheet. Typing in the Master tab, Fill coordinates and Import coordinates clear that copy, so those changes show on the next refresh. Changes that don't come from typing (another sheet's `IMPORTRANGE`, a formula recalculating, edits through other tools) can take up to 10 minutes to appear.
 
+### Fast loading (Cloudflare Worker)
+
+The sheet's web app takes 5–20 seconds to answer, so the map can read from a small Cloudflare Worker (`worker/index.js`) instead, which answers in well under a second. Each sheet's script pushes the Worker a copy of the map's columns, the Access tab and the sheet's editors. The Worker checks sign-ins and passes exactly as the web app does. Edits and deletes from the map still go to the web app, which pushes the new rows at once. Typed sheet edits reach the map within 5 minutes, and changes nothing sees (sharing, other tools) within an hour. Removing someone from the Access tab also takes up to 5 minutes. Free plan limits (100,000 reads and 1,000 writes a day) are well above what the map uses.
+
+Setup, once:
+
+1. Make a long random secret (e.g. two UUIDs run together). It becomes `PASS_SECRET` everywhere. Changing it signs everyone out once; one-tap sign-in brings them back.
+2. https://dash.cloudflare.com → **Storage & Databases → KV → Create** a namespace (e.g. `kris-map-data`).
+3. **Workers & Pages → Create → Worker** (e.g. `kris-map-data`) → **Edit code**: paste `worker/index.js` → **Deploy**.
+4. In the Worker's **Settings → Bindings**, add the KV namespace with the name `DATA`. Under **Settings → Variables and Secrets**, add a **Secret** `PASS_SECRET` with the value from step 1. Note the Worker's URL (`https://kris-map-data.<account>.workers.dev`).
+5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `index.html` (`austin` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
+6. In each sheet: reload, then **Map → Connect to the fast map** and allow the permissions it asks for. It pushes the first copy and checks for changes every 5 minutes after that.
+7. Put the Worker's URL in `WORKER` near the top of `index.html` and push. Until then the map keeps reading from the web apps.
+
 ## What the map can see
 
 Only the columns in `PUBLIC_COLUMNS` at the top of `apps-script.gs` leave the sheet: names, address, category, tier, status, zone, dates, contractor, value, notes, icon and coordinates. Other columns and other tabs stay private. To hide a column (for example `Notes`), remove it from that list and redeploy as above.

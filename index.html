@@ -189,7 +189,10 @@ const sheet = SHEETS.find(s => s[0] === params.get('sheet')) || SHEETS[0];
 // ?src= points the map at a local test file, honored only on this computer: on the live site it would let a
 // crafted link send the visitor's sign-in token to someone else's server.
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-const src = (local && params.get('src')) || sheet[2];
+// The map reads from the Cloudflare Worker (worker/index.js), which answers in well under a second instead of the
+// web app's 5-20 s; edits still go to the sheet's web app. Leave WORKER empty to read from the web apps.
+const WORKER = 'https://salesmap.odphiduck.workers.dev';
+const src = (local && params.get('src')) || (WORKER ? `${WORKER}/?sheet=${sheet[0]}` : sheet[2]);
 const TOKEN = 'mapToken';
 const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
 const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
@@ -476,12 +479,12 @@ async function change(body, it) {
   if (!cred) throw new Error(CHANGE_ERRORS.signin);
   let out;
   try {
-    const res = await fetch(src, { method: 'POST', body: JSON.stringify({ [cred[0]]: cred[1], ...body,
+    const res = await fetch(sheet[2], { method: 'POST', body: JSON.stringify({ [cred[0]]: cred[1], ...body,
       match: { name: it.r['Name'] || '', address: it.r['Address'] || '' } }) });
     out = await res.json();
   } catch (e) { throw new Error("Couldn't reach the sheet. Check your connection and try again."); }
   if (out.error) throw new Error(CHANGE_ERRORS[out.error] || `Couldn't save (${out.error}).`);
-  use(await getData('Please sign in again.'), true);
+  use(out.rows ? out : await getData('Please sign in again.'), true); // the web app sends the fresh rows back
 }
 
 // Star or unstar a project (from its popup or its list row), then update the open popup, Show dropdown and list.
@@ -909,6 +912,7 @@ getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
   .catch(err => {
     if (savedReply) { status.textContent = "Couldn't reach the sheet, so this is the copy saved on this device."; return; }
     status.textContent = err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
+      : WORKER ? 'Could not load the sheet. Has it been connected (Map → Connect to the fast map)?'
       : 'Could not load the sheet. Is its web app deployed with access "Anyone"?';
   });
 </script>

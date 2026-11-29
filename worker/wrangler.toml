@@ -1,0 +1,10 @@
+# Only needed to deploy from the command line (npx wrangler deploy); the dashboard steps in README.md work too.
+name = "kris-map-data"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "DATA"
+id = "PASTE_THE_KV_NAMESPACE_ID_HERE" # npx wrangler kv namespace create DATA
+
+# The secret is set separately, never written here: npx wrangler secret put PASS_SECRET

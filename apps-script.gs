@@ -47,7 +47,13 @@ const DELETED_TAB = 'Deleted';
 function doPost(e) {
   let out;
   try { out = applyChange(JSON.parse(e.postData.contents)); } catch (err) { out = { error: 'bad request' }; }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  let text = JSON.stringify(out);
+  if (out.ok) {
+    // The new rows go to the Worker now, and straight back to this editor, whose next Worker read could be a minute stale.
+    try { pushToMap(); } catch (err) { /* DIRTY stays set, so the 5-minute trigger retries */ }
+    text = '{"ok":true,"canEdit":true,' + cachedRowsJson().slice(1);
+  }
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
 function applyChange(b) {
   const pass = b.pass ? readPass(b.pass) : null;
@@ -116,11 +122,14 @@ function isEditor(email, cached) {
   const cache = cached && CacheService.getScriptCache();
   let list = cache && cache.get('editors');
   if (!list) {
-    const ss = SpreadsheetApp.getActive();
-    list = [ss.getOwner(), ...ss.getEditors()].filter(Boolean).map(u => u.getEmail().toLowerCase()).join('\n');
+    list = editorList().join('\n');
     if (cache) cache.put('editors', list, CACHE_SECONDS);
   }
   return list.split('\n').includes(email);
+}
+function editorList() {
+  const ss = SpreadsheetApp.getActive();
+  return [ss.getOwner(), ...ss.getEditors()].filter(Boolean).map(u => u.getEmail().toLowerCase());
 }
 
 // Pass = base64(JSON {e: email, x: expiry in seconds}) + "." + HMAC signature, made with a secret only this
@@ -131,9 +140,10 @@ function makePass(email) {
   return body + '.' + passSignature(body);
 }
 function readPass(pass) {
-  const [body, sig] = String(pass).split('.');
+  let [body, sig] = String(pass).split('.');
   if (!body || !sig) return null;
-  const want = passSignature(body);
+  const want = passSignature(body).replace(/=+$/, '');
+  sig = sig.replace(/=+$/, ''); // the Worker may pad differently
   let diff = sig.length ^ want.length; // compare every character, so timing doesn't reveal how much matched
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
   if (diff) return null;
@@ -206,11 +216,44 @@ function cachedRowsJson() {
 
 function clearMapCache() {
   CacheService.getScriptCache().remove('rows');
+  PropertiesService.getScriptProperties().setProperty('DIRTY', String(Date.now())); // the Worker needs a new copy
 }
 
-// Simple trigger: any hand edit on Master makes the next map load read the sheet fresh.
+// Simple trigger: any hand edit on Master or Access makes the next map load read the sheet fresh.
 function onEdit(e) {
-  if (e && e.range.getSheet().getName() === TAB) clearMapCache();
+  if (e && [TAB, ACCESS_TAB].includes(e.range.getSheet().getName())) clearMapCache();
+}
+
+// The fast map: a Cloudflare Worker (worker/index.js) keeps a copy of this sheet's map columns and Access list and
+// answers the map in well under a second. Script properties: WORKER_URL (https://….workers.dev), SHEET_KEY (this
+// sheet's key in index.html's SHEETS, e.g. austin) and PASS_SECRET (the same value as the Worker's).
+function pushToMap() {
+  const props = PropertiesService.getScriptProperties();
+  const worker = props.getProperty('WORKER_URL'), key = props.getProperty('SHEET_KEY');
+  if (!worker || !key) return false;
+  const dirty = props.getProperty('DIRTY');
+  const body = JSON.stringify({ access: [...allowedEmails()], editors: editorList() }) + '\n' + cachedRowsJson();
+  const res = UrlFetchApp.fetch(worker.replace(/\/+$/, '') + '/push?sheet=' + encodeURIComponent(key), {
+    method: 'post', contentType: 'text/plain; charset=utf-8', payload: body, muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + passSecret() },
+  });
+  if (res.getResponseCode() !== 200) throw new Error(`Map push failed (${res.getResponseCode()}): ${res.getContentText().slice(0, 200)}`);
+  props.setProperty('PUSHED_AT', String(Date.now()));
+  if (props.getProperty('DIRTY') === dirty) props.deleteProperty('DIRTY'); // an edit made during the push stays pending
+  return true;
+}
+// Every 5 minutes: pushes after edits, and hourly anyway for changes no trigger sees (sharing, other scripts).
+// 5 minutes keeps both sheets under the Worker's free 1,000 writes a day even with edits all day.
+function pushIfChanged() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('DIRTY') || Date.now() - Number(props.getProperty('PUSHED_AT') || 0) > 3600000) pushToMap();
+}
+function connectMap() {
+  const ui = SpreadsheetApp.getUi();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'pushIfChanged').forEach(t => ScriptApp.deleteTrigger(t));
+  if (!pushToMap()) return ui.alert('Add WORKER_URL and SHEET_KEY in Project Settings → Script properties first.');
+  ScriptApp.newTrigger('pushIfChanged').timeBased().everyMinutes(5).create();
+  ui.alert('Connected. The map now loads from the Worker; sheet edits reach it within 5 minutes, map edits at once.');
 }
 
 function readRows() {
@@ -233,6 +276,7 @@ function onOpen() {
     .addItem('Fill coordinates', 'fillCoordinates')
     .addItem('Auto-fill every hour', 'installHourlyTrigger')
     .addItem('Import coordinates', 'importCoordinates')
+    .addItem('Connect to the fast map', 'connectMap')
     .addToUi();
 }
 
