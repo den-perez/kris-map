@@ -117,8 +117,6 @@
     box-shadow: inset 0 0 0 2px #455A64; font-weight: 600; font-variant-numeric: tabular-nums; }
   .hovered .pin { transform: rotate(-45deg) scale(1.4); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.6); }
   .marker-cluster.hovered div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
-  .leaflet-popup-content { max-width: 320px; }
-  .leaflet-popup-content h3 { margin: 0 0 6px; font-size: 15px; text-wrap: balance; }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   #signin { position: fixed; z-index: 1003; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
@@ -142,18 +140,16 @@
   #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
   #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .leaflet-popup-content form { max-height: 65vh; overflow-y: auto; }
-  .editpop .leaflet-popup-content { max-width: none; }
-  .editpop .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
-  .editpop .fields .wide { grid-column: 1 / -1; }
-  @media (max-width: 480px) { .editpop .fields { grid-template-columns: 1fr; } }
-  .leaflet-popup-content form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
-  .leaflet-popup-content form input, .leaflet-popup-content form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
-  .leaflet-popup-content form .msg { color: #666; }
-  .leaflet-popup-content form .msg.err { color: #C62828; }
-  .leaflet-popup-content form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
-  .leaflet-popup-content form .save:disabled { opacity: .6; cursor: default; }
-  .leaflet-popup-content form .cancel { margin-left: 10px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
+  #detail .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  #detail .fields .wide { grid-column: 1 / -1; }
+  @media (max-width: 480px) { #detail .fields { grid-template-columns: 1fr; } }
+  #detail form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
+  #detail form input, #detail form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
+  #detail form .msg { color: #666; }
+  #detail form .msg.err { color: #C62828; }
+  #detail form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  #detail form .save:disabled { opacity: .6; cursor: default; }
+  #detail form .cancel { margin-left: 14px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
   .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font: 600 11px/1.4 system-ui, -apple-system, sans-serif; color: #212121; background: rgba(255,255,255,.9);
@@ -167,7 +163,7 @@
   .legend li { display: flex; align-items: center; gap: 6px; }
   @media (min-width: 701px) { #panel:not(.shut) ~ #map .legend { display: none; } } /* the open side panel already shows the colors */
   /* Phones zoom the page when a text box under 16px is tapped; keep inputs at 16px on touch screens. */
-  @media (pointer: coarse) { #q, #sheet, #filters select, .leaflet-popup-content form input, .leaflet-popup-content form textarea { font-size: 16px; } }
+  @media (pointer: coarse) { #q, #sheet, #filters select, #detail form input, #detail form textarea { font-size: 16px; } }
   .locate { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px;
     background: #fff; color: #333; cursor: pointer; }
   .locate:hover { background: #f4f4f4; }
@@ -188,7 +184,7 @@
   .leaflet-control-attribution a { color: #0277BD; }
   /* Phones: the edit form's buttons get finger-sized tap areas. */
   @media (pointer: coarse) {
-    .leaflet-popup-content form .save, .leaflet-popup-content form .cancel { min-height: 44px; }
+    #detail form .save, #detail form .cancel { min-height: 44px; }
   }
   @media (pointer: coarse) {
     .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
@@ -196,8 +192,8 @@
     .basemap { height: 44px; padding: 0 12px; font-size: 13px; }
   }
   @media (prefers-reduced-motion: no-preference) { /* a small press on the solid buttons */
-    .basemap, .locate, .leaflet-popup-content form .save, #toggle { transition: transform .1s ease-out; }
-    .basemap:active, .locate:active, .leaflet-popup-content form .save:active:not(:disabled), #toggle:active { transform: scale(.96); } }
+    .basemap, .locate, #detail form .save, #toggle { transition: transform .1s ease-out; }
+    .basemap:active, .locate:active, #detail form .save:active:not(:disabled), #toggle:active { transform: scale(.96); } }
   @media (pointer: coarse) { #list button.lstar { width: 44px; height: 44px; top: 2px; right: 0; } #list button[data-i] { padding-right: 48px; } }
   /* Full-screen phones (Add to Home Screen, landscape): keep controls clear of the notch and the home bar. */
   .leaflet-top { top: env(safe-area-inset-top); }
@@ -220,8 +216,8 @@
   html.dark #q,
   html.dark #filters select,
   html.dark #sort,
-  html.dark .leaflet-popup-content form input,
-  html.dark .leaflet-popup-content form textarea {
+  html.dark #detail form input,
+  html.dark #detail form textarea {
     background: #262C31; color: #E8EAED; border-color: #3B444B; }
   html.dark #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
   html.dark #tiers .n,
@@ -231,8 +227,8 @@
   html.dark #who,
   html.dark #sortrow,
   html.dark #detail dt,
-  html.dark .leaflet-popup-content form label,
-  html.dark .leaflet-popup-content form .msg { color: #A7B0B7; }
+  html.dark #detail form label,
+  html.dark #detail form .msg { color: #A7B0B7; }
   html.dark #listtools { color: #C9CED3; }
   html.dark #count { border-bottom-color: #2E353A; }
   html.dark #who { border-top-color: #2E353A; }
@@ -254,11 +250,11 @@
   html.dark #count .clear,
   html.dark #detail .back,
   html.dark .acts2 button,
-  html.dark .leaflet-popup-content form .cancel,
+  html.dark #detail form .cancel,
   html.dark #detail dd a,
   html.dark .leaflet-control-attribution a { color: #5CC2F5; }
   html.dark .acts2 .del,
-  html.dark .leaflet-popup-content form .msg.err { color: #EF9A9A; }
+  html.dark #detail form .msg.err { color: #EF9A9A; }
   html.dark #optbtn:focus-visible,
   html.dark #all button:focus-visible,
   html.dark #list button:focus-visible,
@@ -276,9 +272,7 @@
   html.dark .legend,
   html.dark .basemap,
   html.dark .locate,
-  html.dark .leaflet-bar a,
-  html.dark .leaflet-popup-content-wrapper,
-  html.dark .leaflet-popup-tip {
+  html.dark .leaflet-bar a {
     background: #262C31; color: #E8EAED; border-color: #3B444B; }
   html.dark #shut:hover,
   html.dark .basemap:hover,
@@ -287,7 +281,6 @@
   html.dark .leaflet-bar a { border-bottom-color: #3B444B; }
   html.dark .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
   html.dark .leaflet-container { background: #15191C; }
-  html.dark .leaflet-container a.leaflet-popup-close-button { color: #A7B0B7; }
   html.dark .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
   html.dark .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
   html.dark .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
@@ -633,34 +626,39 @@ async function copyText(text, done) {
   try { await navigator.clipboard.writeText(text); flash(done); }
   catch (e) { prompt('Copy this:', text); }
 }
-// Editing (sheet editors only; the web app checks again): the popup becomes a form of the columns this sheet has.
-let canEdit = false;
+// Editing (sheet editors only; the web app checks again): the details turn into a form of the columns this sheet has.
+// Save shows the updated details; Cancel or Esc goes back to them.
+let canEdit = false, editing = false;
 function editForm(it) {
   const fields = ['Name', ...FIELDS].filter(f => f === 'Name' || f in it.r);
   const wide = f => f === 'Name' || f === 'Address' || f === 'Notes';
-  // Its own popup, not the pin's: a pin inside the cluster layer can be redrawn (closing its popup) when the map moves.
-  const box = L.popup({ className: 'editpop', minWidth: Math.min(460, innerWidth - 60), maxWidth: 460,
-    autoClose: false, closeOnClick: false, autoPanPadding: [20, 20] })
-    .setLatLng(it.marker.getLatLng())
-    .setContent('<form><h3>Edit project</h3><div class="fields">' + fields.map(f => `<label${wide(f) ? ' class="wide"' : ''}>${esc(f)}` +
-      (f === 'Notes' ? `<textarea name="${esc(f)}" rows="4">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
-      '</label>').join('') + '</div><p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>');
-  map.closePopup();
-  box.openOn(map);
-  const form = box.getElement().querySelector('form');
-  form.querySelector('.cancel').onclick = () => map.closePopup(box);
+  $('dbody').innerHTML = '<form><h2 id="dname" tabindex="-1">Edit project</h2><div class="fields">' + fields.map(f => `<label${wide(f) ? ' class="wide"' : ''}>${esc(f)}` +
+    (f === 'Notes' ? `<textarea name="${esc(f)}" rows="4">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
+    '</label>').join('') + '</div><p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>';
+  editing = true;
+  setFull(true);
+  detail.scrollTop = 0;
+  const form = $('dbody').querySelector('form');
+  form.querySelector('.cancel').onclick = stopEditing;
   form.onsubmit = async ev => {
     ev.preventDefault();
     const values = {};
     for (const f of fields) if (form.elements[f].value !== String(it.r[f] ?? '')) values[f] = form.elements[f].value;
-    if (!Object.keys(values).length) return map.closePopup(box);
+    if (!Object.keys(values).length) return stopEditing();
     form.querySelector('.save').disabled = true;
     form.querySelector('.msg').textContent = 'Saving…';
     form.querySelector('.msg').classList.remove('err');
-    try { await change({ action: 'edit', values }, it); map.closePopup(box); flash('Saved to the sheet.'); }
-    catch (err) { form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; form.querySelector('.msg').classList.add('err'); }
+    const oldKey = it.key;
+    it.key = keyOf({ ...it.r, ...values }); // so the reloaded rows find this project again, even renamed
+    try { await change({ action: 'edit', values }, it); flash('Saved to the sheet.'); $('dname')?.focus({ preventScroll: true }); }
+    catch (err) { it.key = oldKey; form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; form.querySelector('.msg').classList.add('err'); }
   };
   form.elements[0].focus({ preventScroll: true });
+}
+function stopEditing() {
+  if (!shownItem) return;
+  openDetail(shownItem, true);
+  $('dname').focus({ preventScroll: true });
 }
 // Sends an edit or delete to the web app, then reloads the sheet so the map shows the result.
 const CHANGE_ERRORS = {
@@ -731,6 +729,7 @@ let shownItem = null, returnFocus = null;
 function openDetail(it, refresh) { // refresh: the same project's rows were reloaded, so don't move the map or focus
   if (!shownItem || !detail.contains(document.activeElement)) returnFocus = document.activeElement;
   shownItem = it;
+  editing = false;
   const r = it.r, [label, bg, fg] = LAYERS[it.layer];
   const wide = f => f === 'Address' || f === 'General Contractor';
   const rows = FIELDS.filter(f => f !== 'Notes' && String(r[f] || '').trim())
@@ -765,6 +764,7 @@ function closeDetail() {
   const hadFocus = detail.contains(document.activeElement), it = shownItem;
   detail.hidden = true;
   shownItem = null;
+  editing = false;
   panel.inert = panel.classList.contains('shut') && !narrow.matches;
   // Back to where they came from; the list may have been redrawn (a star does that), so find its row again.
   const back = returnFocus?.isConnected ? returnFocus : $('list').querySelector(`[data-i="${it.i}"]`);
@@ -787,7 +787,7 @@ detail.onclick = async e => {
   else if (b.matches('.more')) setFull(true);
   else if (b.matches('.star')) { toggleStar(it.key); paintStar(); }
   else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
-  else if (b.matches('.edit')) { if (narrow.matches) closeDetail(); editForm(it); }
+  else if (b.matches('.edit')) editForm(it);
   else if (b.matches('.del')) {
     if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nThe row is moved to the sheet's Deleted tab.`)) return;
     b.disabled = true;
@@ -807,8 +807,8 @@ grab.addEventListener('pointerup', e => {
   swiped = true;
   if (dy < 0) setFull(true); else if (detail.classList.contains('full')) setFull(false); else closeDetail();
 });
-map.on('click', closeDetail);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.editpop')) closeDetail(); });
+map.on('click', () => { if (!editing) closeDetail(); }); // a stray tap mustn't lose an edit in progress
+document.addEventListener('keydown', e => { if (e.key === 'Escape') editing ? stopEditing() : closeDetail(); });
 // Desktop: the edge tab hides the panel (remembered). Phones ignore it and keep their List/Map button.
 function setShut(shut) {
   if (shut) closeDetail();
