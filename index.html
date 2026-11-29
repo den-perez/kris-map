@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Projects Map</title>
 <!-- "Add to Home Screen": icon, name and full-screen launch. -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -177,7 +177,7 @@
   .legend li { display: flex; align-items: center; gap: 6px; }
   @media (min-width: 701px) { #panel:not(.shut) ~ #map .legend { display: none; } } /* the open side panel already shows the colors */
   /* Phones zoom the page when a text box under 16px is tapped; keep inputs at 16px on touch screens. */
-  @media (pointer: coarse) { #q, #sheet, #filters select { font-size: 16px; } }
+  @media (pointer: coarse) { #q, #sheet, #filters select, .leaflet-popup-content form input, .leaflet-popup-content form textarea { font-size: 16px; } }
   .locate { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px;
     background: #fff; color: #333; cursor: pointer; }
   .locate:hover { background: #f4f4f4; }
@@ -211,6 +211,54 @@
     .basemap, .locate, .leaflet-popup-content form .save, #toggle { transition: transform .1s ease-out; }
     .basemap:active, .locate:active, .leaflet-popup-content form .save:active:not(:disabled), #toggle:active { transform: scale(.96); } }
   @media (pointer: coarse) { #list button.lstar { width: 44px; height: 44px; top: 2px; right: 0; } #list button[data-i] { padding-right: 48px; } }
+  /* Full-screen phones (Add to Home Screen, landscape): keep controls clear of the notch and the home bar. */
+  .leaflet-top { top: env(safe-area-inset-top); }
+  .leaflet-bottom { bottom: env(safe-area-inset-bottom); }
+  .leaflet-left { left: env(safe-area-inset-left); }
+  .leaflet-right { right: env(safe-area-inset-right); }
+  #panel { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #status { bottom: calc(24px + env(safe-area-inset-bottom)); }
+  @media (max-width: 700px) {
+    #toggle { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
+    #panel.open + #toggle { top: auto; left: auto; right: calc(8px + env(safe-area-inset-right)); bottom: calc(32px + env(safe-area-inset-bottom)); }
+  }
+
+  /* Dark mode follows the phone or computer setting. Pins and cluster bubbles keep their colors; the street map is
+     inverted and dimmed (satellite stays as it is). Text pairs are 4.5:1 or better on these surfaces. */
+  :root { color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    body { color: #E8EAED; background: #15191C; }
+    #panel { background: #1E2327; border-right-color: #3B444B; }
+    #sheet, #q, #filters select, #sort, .leaflet-popup-content form input, .leaflet-popup-content form textarea {
+      background: #262C31; color: #E8EAED; border-color: #3B444B; }
+    #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
+    #tiers .n, #count, #list .meta, #list .more, #who, #sortrow, .leaflet-popup-content dt,
+    .leaflet-popup-content form label, .leaflet-popup-content form .msg { color: #A7B0B7; }
+    #listtools { color: #C9CED3; }
+    #count { border-bottom-color: #2E353A; }
+    #who { border-top-color: #2E353A; }
+    #list button { border-bottom-color: #2A3035; }
+    #list button:hover, #list button:focus-visible, #list button.lstar:hover, #list button.lstar:focus-visible { background: #2A3238; }
+    #list button.selected { background: #1C3A50; box-shadow: inset 0 0 0 1px #3D7FB0; }
+    #list button.lstar { color: #9AA3AA; }
+    #list button.lstar.on, #list button.lstar:hover, #list button.lstar:focus-visible, .leaflet-popup-content .star { color: #F2C94C; }
+    #optbtn, #all button, #who button, #count .place, #count .clear, .leaflet-popup-content .copy, .leaflet-popup-content .edit,
+    .leaflet-popup-content form .cancel, .leaflet-popup-content a, .leaflet-control-attribution a { color: #5CC2F5; }
+    .leaflet-popup-content .del, .leaflet-popup-content form .msg.err { color: #EF9A9A; }
+    #optbtn:focus-visible, #all button:focus-visible, #list button:focus-visible, #shut:focus-visible, .basemap:focus-visible,
+    .locate:focus-visible, #q:focus, #sheet:focus, #sort:focus, #filters select:focus { outline-color: #5CC2F5; }
+    #toggle, #shut, #status, #signin, .legend, .basemap, .locate, .leaflet-bar a, .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #262C31; color: #E8EAED; border-color: #3B444B; }
+    #shut:hover, .basemap:hover, .locate:hover, .leaflet-bar a:hover { background: #2F363C; }
+    .leaflet-bar a { border-bottom-color: #3B444B; }
+    .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
+    .leaflet-container { background: #15191C; }
+    .leaflet-container a.leaflet-popup-close-button { color: #A7B0B7; }
+    .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
+    .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
+    .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
+    .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
+  }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -826,7 +874,7 @@ async function signIn(message) {
     status.textContent = '';
     $('signin-msg').textContent = message;
     $('signin').hidden = false;
-    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with' });
+    google.accounts.id.renderButton($('gbtn'), { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
     $('signin').focus(); // keyboard users start on the sign-in box; Tab reaches Google's button
     google.accounts.id.prompt(); // one-tap: signs a returning visitor straight back in
   });
