@@ -45,6 +45,7 @@
   #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
     padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
   #list button:hover, #list button:focus-visible { background: #f4f8fb; }
+  #list button:focus-visible { outline: 2px solid #0288D1; outline-offset: -2px; }
   #list .swatch { margin-top: 5px; }
   #list .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
   #list .meta { grid-column: 2; color: #666; font-size: 12px; }
@@ -79,6 +80,9 @@
   .pin .material-symbols-outlined { transform: rotate(45deg); font-size: 17px; }
   /* Hovering a project in the list: its pin (or the bubble it's in) grows and comes to the front. */
   .pin, .marker-cluster div { transition: transform .12s ease-out; }
+  /* Neutral cluster bubbles (the plugin's green/yellow/orange would read as pin colors); size still shows the count. */
+  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(55, 71, 79, .25); }
+  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: rgba(55, 71, 79, .92); color: #fff; }
   .hovered .pin { transform: rotate(-45deg) scale(1.4); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.6); }
   .marker-cluster.hovered div { transform: scale(1.35); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   .leaflet-popup-content { max-width: 320px; }
@@ -87,7 +91,7 @@
   .leaflet-popup-content dt { color: #666; }
   .leaflet-popup-content dd { margin: 0; }
   .leaflet-popup-content .directions { display: inline-block; margin-top: 8px; font-weight: 600; }
-  .leaflet-popup-content .copy { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0078A8; background: none; border: 0; padding: 0; cursor: pointer; }
+  .leaflet-popup-content .copy { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   .leaflet-popup-content .copy:hover { text-decoration: underline; }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
@@ -111,7 +115,7 @@
   #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
   #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .leaflet-popup-content .edit, .leaflet-popup-content .del { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0078A8; background: none; border: 0; padding: 0; cursor: pointer; }
+  .leaflet-popup-content .edit, .leaflet-popup-content .del { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   .leaflet-popup-content .del { color: #C62828; }
   .leaflet-popup-content form { max-height: 65vh; overflow-y: auto; }
   .editpop .leaflet-popup-content { max-width: none; }
@@ -120,7 +124,8 @@
   @media (max-width: 480px) { .editpop .fields { grid-template-columns: 1fr; } }
   .leaflet-popup-content form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
   .leaflet-popup-content form input, .leaflet-popup-content form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
-  .leaflet-popup-content form .msg { color: #C62828; }
+  .leaflet-popup-content form .msg { color: #666; }
+  .leaflet-popup-content form .msg.err { color: #C62828; }
   .leaflet-popup-content form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
   .leaflet-popup-content form .save:disabled { opacity: .6; cursor: default; }
   .leaflet-popup-content form .cancel { margin-left: 10px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -149,15 +154,25 @@
   #list li { position: relative; }
   #list button[data-i] { padding-right: 40px; }
   #list button.lstar { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
-    padding: 0; border: 0; border-radius: 50%; font-size: 18px; color: #bbb; background: none; }
-  #list button.lstar:hover, #list button.lstar:focus-visible { color: #F9A825; background: #f4f8fb; }
-  #list button.lstar.on { color: #F9A825; }
+    padding: 0; border: 0; border-radius: 50%; font-size: 18px; color: #757575; background: none; }
+  #list button.lstar:hover, #list button.lstar:focus-visible { color: #8D6E00; background: #f4f8fb; }
+  #list button.lstar.on { color: #8D6E00; } /* same gold as the popup's star; meets 3:1 on white */
   .pin.picked { animation: pick .5s ease-in-out 3; }
   @keyframes pick { 50% { transform: rotate(-45deg) scale(1.35); } }
-  @media (prefers-reduced-motion: reduce) { .pin.picked { animation: none; outline: 3px solid #0288D1; } }
+  @media (prefers-reduced-motion: reduce) { .pin.picked { animation: none; outline: 3px solid #0288D1; }
+    #panel, .pin, .marker-cluster div { transition: none; } }
+  .leaflet-popup-content a, .leaflet-control-attribution a { color: #0277BD; }
+  /* Phones: popup actions get finger-sized tap areas (they're text buttons, ~20px tall otherwise). */
+  @media (pointer: coarse) {
+    .leaflet-popup-content .directions, .leaflet-popup-content .copy, .leaflet-popup-content .star,
+    .leaflet-popup-content .edit, .leaflet-popup-content .del { padding: 12px 0; margin-top: 0; }
+    .leaflet-popup-content form .save, .leaflet-popup-content form .cancel { min-height: 44px; }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
+<h1 class="sr-only">Projects map</h1>
 <aside id="panel" aria-label="Projects">
   <select id="sheet" aria-label="Choose sheet"></select>
   <input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off" list="suggest"><datalist id="suggest"></datalist>
@@ -175,7 +190,7 @@
   <div id="who" hidden></div>
 </aside>
 <button id="toggle" type="button" aria-controls="panel" aria-expanded="false">List</button>
-<div id="map"></div>
+<main id="map" aria-label="Map of projects"></main>
 <div id="status" role="status">Loading sheet…</div>
 <div id="signin" hidden role="dialog" aria-labelledby="signin-msg"><p id="signin-msg"></p><div id="gbtn"></div></div>
 <script>
@@ -216,13 +231,14 @@ const early = credential() && fetch(dataUrl(credential()));
 <script>
 // [label, pin color, icon color] — tier colors match the original My Maps, except Tier 2 is magenta, not olive, so it doesn't look like the green cluster bubbles; Facility and Contractor pins are purple and black so they stand out from the map; Completed/Cancelled is a muted blue-gray, unlike Tier 1 red and the orange clusters.
 const LAYERS = [
-  ['Tier 1 ($1B+)',          '#FF5252', '#fff'],
-  ['Tier 2 ($500M–1B)',      '#C2185B', '#fff'],
-  ['Tier 3 ($100–500M)',     '#0097A7', '#fff'],
-  ['Tier 4 / No Value',      '#0288D1', '#fff'],
-  ['Facility Accounts',      '#8E24AA', '#fff'],
+  // Okabe-Ito hues, which stay distinct for color-blind viewers; light pins get dark icons (each icon ≥3:1 on its pin).
+  ['Tier 1 ($1B+)',          '#D55E00', '#fff'],
+  ['Tier 2 ($500M–1B)',      '#E69F00', '#212121'],
+  ['Tier 3 ($100–500M)',     '#009E73', '#fff'],
+  ['Tier 4 / No Value',      '#0072B2', '#fff'],
+  ['Facility Accounts',      '#CC79A7', '#212121'],
   ['Contractors',            '#212121', '#fff'],
-  ['Completed/Cancelled',    '#546E7A', '#fff'],
+  ['Completed/Cancelled',    '#B0BEC5', '#37474F'],
 ];
 
 // Icon for each Category. An "Icon" column in the sheet overrides this per row.
@@ -347,7 +363,8 @@ function linkPhones(html) {
 
 // Opens on the area this sheet's map framed last time, so the first tiles are for the place it's about to show.
 const VIEW = `view_${sheet[0]}`, FIT = { padding: [20, 20], maxZoom: 14 };
-const map = L.map('map', { zoomControl: false });
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // no zoom/fade animations for people who asked for less motion
+const map = L.map('map', { zoomControl: false, zoomAnimation: !calm, fadeAnimation: !calm, markerZoomAnimation: !calm });
 const lastView = (localStorage.getItem(VIEW) || '').split(',').map(Number); // west,south,east,north
 if (lastView.length === 4 && lastView.every(isFinite)) map.fitBounds([[lastView[1], lastView[0]], [lastView[3], lastView[2]]], FIT);
 else map.setView([30.45, -97.52], 10);
@@ -468,8 +485,9 @@ function editForm(it) {
     if (!Object.keys(values).length) return map.closePopup(box);
     form.querySelector('.save').disabled = true;
     form.querySelector('.msg').textContent = 'Saving…';
+    form.querySelector('.msg').classList.remove('err');
     try { await change({ action: 'edit', values }, it); map.closePopup(box); flash('Saved to the sheet.'); }
-    catch (err) { form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; }
+    catch (err) { form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; form.querySelector('.msg').classList.add('err'); }
   };
   form.elements[0].focus({ preventScroll: true });
 }
@@ -550,7 +568,7 @@ function normalize(r) {
 }
 
 // Nearby pins merge into numbered bubbles that split apart as you zoom in; pins at one spot fan out on click.
-const cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true }).addTo(map);
+const cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true, animate: !calm }).addTo(map);
 const tiersKey = `tiers_${sheet[0]}`; // ticked tiers, remembered per sheet on this device
 let items = []; // { r, key, marker, layer, text, mark, value }
 
@@ -615,7 +633,7 @@ function render() {
   history.replaceState(null, '', '?' + url);
   $('list').innerHTML = listed.slice(0, LIST_LIMIT).map(it => {
     const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
-      it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · ');
+      LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
     return `<li><button type="button" data-i="${it.i}"><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
       `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
       `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
