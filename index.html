@@ -116,6 +116,8 @@
   .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: #fff; color: #263238;
     box-shadow: inset 0 0 0 2px #455A64; font-weight: 600; font-variant-numeric: tabular-nums; }
   .hovered .pin { transform: rotate(-45deg) scale(1.4); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.6); }
+  /* The project shown in the details: its pin stays big with a dark ring, so it reads apart from a hover. */
+  .active .pin { transform: rotate(-45deg) scale(1.5); box-shadow: 0 0 0 2px #fff, 0 0 0 5px #263238, 0 3px 10px rgba(0,0,0,.6); }
   .marker-cluster.hovered div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
@@ -519,12 +521,12 @@ let unstarred = new Set(), keepUnstarred = false;
 try { stars = new Set(JSON.parse(localStorage.getItem(STARS)) || []); } catch (e) { /* bad value: none starred */ }
 
 const pinCache = {};
-function pin(layer, icon, mark, name) {
-  const key = [layer, icon, mark ? '*' : '', name].join('|');
+function pin(layer, icon, mark, name, active) {
+  const key = [layer, icon, mark ? '*' : '', name, active ? 'a' : ''].join('|');
   if (!pinCache[key]) {
     const [, bg, fg] = LAYERS[layer];
     pinCache[key] = L.divIcon({
-      className: '', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -32],
+      className: active ? 'active' : '', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -32],
       html: `<div class="pin" style="background:${bg}"><span class="material-symbols-outlined" style="color:${fg}">${icon}</span></div>` +
         (mark ? '<i class="badge"></i>' : '') + (name ? `<span class="plabel">${esc(name)}</span>` : ''),
     });
@@ -728,9 +730,16 @@ toggle.onclick = () => setPanel(!panel.classList.contains('open'));
 // on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
 const detail = $('detail'), grab = detail.querySelector('.grab');
 let shownItem = null, returnFocus = null;
+// An icon swap rather than a class, because the cluster layer rebuilds a pin's element when it zooms in or out.
+function setActive(it, on) {
+  it.marker.setIcon(pin(it.layer, iconFor(it.r), it.mark, it.r['Name'], on));
+  it.marker.setZIndexOffset(on ? 2000 : 0);
+}
 function openDetail(it, refresh) { // refresh: the same project's rows were reloaded, so don't move the map or focus
   if (!shownItem || !detail.contains(document.activeElement)) returnFocus = document.activeElement;
+  if (shownItem && shownItem !== it) setActive(shownItem, false);
   shownItem = it;
+  setActive(it, true);
   editing = false;
   const r = it.r, [label, bg, fg] = LAYERS[it.layer];
   const wide = f => f === 'Address' || f === 'General Contractor';
@@ -765,6 +774,7 @@ function closeDetail() {
   if (detail.hidden) return;
   const hadFocus = detail.contains(document.activeElement), it = shownItem;
   detail.hidden = true;
+  setActive(it, false);
   shownItem = null;
   editing = false;
   panel.inert = panel.classList.contains('shut') && !narrow.matches;
@@ -953,7 +963,7 @@ let hovered;
 function hover(it) {
   const m = it && cluster.getVisibleParent(it.marker); // null when the pin is filtered off the map
   if (m === hovered) return;
-  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(0); }
+  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(hovered === shownItem?.marker ? 2000 : 0); }
   hovered = m;
   if (m) { m.getElement()?.classList.add('hovered'); m.setZIndexOffset(1000); }
 }
