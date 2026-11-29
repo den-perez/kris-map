@@ -24,8 +24,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="">
-<!-- Only the icons in ICONS below are downloaded, plus my_location (locate button), star (star toggles), expand_more (filter fold) and chevron_left (panel tab). Keep this list in sync with ICONS (alphabetical). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,chevron_left,church,circle,construction,corporate_fare,directions_bus,dns,engineering,expand_more,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
+<!-- Only the icons in ICONS below are downloaded, plus my_location (locate button), star (star toggles), expand_more (filter fold) and chevron_left (panel tab), close (details sheet). Keep this list in sync with ICONS (alphabetical). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,chevron_left,church,circle,close,construction,corporate_fare,directions_bus,dns,engineering,expand_more,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
 <style>
   html, body { height: 100%; margin: 0; }
   html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -119,12 +119,6 @@
   .marker-cluster.hovered div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   .leaflet-popup-content { max-width: 320px; }
   .leaflet-popup-content h3 { margin: 0 0 6px; font-size: 15px; text-wrap: balance; }
-  .leaflet-popup-content dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
-  .leaflet-popup-content dt { color: #666; }
-  .leaflet-popup-content dd { margin: 0; }
-  .leaflet-popup-content .directions { display: inline-block; margin-top: 8px; font-weight: 600; }
-  .leaflet-popup-content .copy { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
-  .leaflet-popup-content .copy:hover { text-decoration: underline; }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   #signin { position: fixed; z-index: 1003; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
@@ -148,8 +142,6 @@
   #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
   #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  .leaflet-popup-content .edit, .leaflet-popup-content .del { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
-  .leaflet-popup-content .del { color: #C62828; }
   .leaflet-popup-content form { max-height: 65vh; overflow-y: auto; }
   .editpop .leaflet-popup-content { max-width: none; }
   .editpop .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
@@ -162,8 +154,6 @@
   .leaflet-popup-content form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
   .leaflet-popup-content form .save:disabled { opacity: .6; cursor: default; }
   .leaflet-popup-content form .cancel { margin-left: 10px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
-  .leaflet-popup-content .star .material-symbols-outlined { font-size: 18px; vertical-align: -4px; }
-  .leaflet-popup-content .star { margin: 8px 0 0 14px; font: inherit; font-weight: 600; color: #8D6E00; background: none; border: 0; padding: 0; cursor: pointer; }
   /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
   .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font: 600 11px/1.4 system-ui, -apple-system, sans-serif; color: #212121; background: rgba(255,255,255,.9);
@@ -195,11 +185,9 @@
   @keyframes pick { 50% { transform: rotate(-45deg) scale(1.35); } }
   @media (prefers-reduced-motion: reduce) { .pin.picked { animation: none; outline: 3px solid #0288D1; }
     #panel, .pin, .marker-cluster div, #optbtn .material-symbols-outlined, #shut { transition: none; } }
-  .leaflet-popup-content a, .leaflet-control-attribution a { color: #0277BD; }
-  /* Phones: popup actions get finger-sized tap areas (they're text buttons, ~20px tall otherwise). */
+  .leaflet-control-attribution a { color: #0277BD; }
+  /* Phones: the edit form's buttons get finger-sized tap areas. */
   @media (pointer: coarse) {
-    .leaflet-popup-content .directions, .leaflet-popup-content .copy, .leaflet-popup-content .star,
-    .leaflet-popup-content .edit, .leaflet-popup-content .del { padding: 12px 0; margin-top: 0; }
     .leaflet-popup-content form .save, .leaflet-popup-content form .cancel { min-height: 44px; }
   }
   @media (pointer: coarse) {
@@ -242,7 +230,7 @@
   html.dark #list .more,
   html.dark #who,
   html.dark #sortrow,
-  html.dark .leaflet-popup-content dt,
+  html.dark #detail dt,
   html.dark .leaflet-popup-content form label,
   html.dark .leaflet-popup-content form .msg { color: #A7B0B7; }
   html.dark #listtools { color: #C9CED3; }
@@ -258,18 +246,18 @@
   html.dark #list button.lstar.on,
   html.dark #list button.lstar:hover,
   html.dark #list button.lstar:focus-visible,
-  html.dark .leaflet-popup-content .star { color: #F2C94C; }
+  html.dark #detail .star { color: #F2C94C; }
   html.dark #optbtn,
   html.dark #all button,
   html.dark #who button,
   html.dark #count .place,
   html.dark #count .clear,
-  html.dark .leaflet-popup-content .copy,
-  html.dark .leaflet-popup-content .edit,
+  html.dark #detail .back,
+  html.dark .acts2 button,
   html.dark .leaflet-popup-content form .cancel,
-  html.dark .leaflet-popup-content a,
+  html.dark #detail dd a,
   html.dark .leaflet-control-attribution a { color: #5CC2F5; }
-  html.dark .leaflet-popup-content .del,
+  html.dark .acts2 .del,
   html.dark .leaflet-popup-content form .msg.err { color: #EF9A9A; }
   html.dark #optbtn:focus-visible,
   html.dark #all button:focus-visible,
@@ -304,6 +292,62 @@
   html.dark .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
   html.dark .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
   html.dark .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
+  /* Project details (openDetail): over the side panel on desktop, a bottom sheet on phones. */
+  #detail { position: fixed; z-index: 1001; inset: 0 auto 0 0; width: 340px; box-sizing: border-box; overflow-y: auto;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); background: #fff; }
+  @media (min-width: 701px) { #detail { border-right: 1px solid #ddd; } }
+  #detail[hidden], #detail .grab, #detail .x, #detail .more { display: none; }
+  #detail .dtop { padding: 10px 16px 0; }
+  #detail .back { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 4px 0; cursor: pointer; }
+  #detail .back:hover, .acts2 button:hover { text-decoration: underline; }
+  #dbody { padding: 4px 16px 16px; }
+  #dname { margin: 6px 0 8px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
+  #dname:focus { outline: none; } /* focused so screen readers start here; it isn't a control */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .chip { padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .chip.st { background: #ECEFF1; color: #37474F; }
+  .facts { margin: 0 0 14px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .acts { display: flex; gap: 8px; margin: 0 0 16px; }
+  .acts .go { flex: 1; display: grid; place-items: center; min-height: 40px; border-radius: 6px; background: #0277BD; color: #fff; font-weight: 600; text-decoration: none; }
+  .acts .go:hover { background: #01579B; }
+  .acts .star { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; color: #8D6E00;
+    background: #fff; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
+  .acts .star .material-symbols-outlined { font-size: 20px; }
+  #detail dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 14px; }
+  #detail dl .wide { grid-column: 1 / -1; }
+  #detail dt { color: #666; font-size: 12px; }
+  #detail dd { margin: 0; overflow-wrap: anywhere; }
+  #detail dd a { color: #0277BD; }
+  .notes { margin: 0 0 14px; padding: 10px 12px; background: #F5F7F8; border-radius: 6px; white-space: pre-line; text-wrap: pretty; }
+  .acts2 { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
+  .acts2 button { font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 6px 0; cursor: pointer; }
+  .acts2 .del { color: #C62828; }
+  .acts2 button:disabled { opacity: .6; cursor: default; }
+  #detail button:focus-visible, #detail a:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 700px) {
+    #detail { inset: auto 0 0 0; width: auto; max-height: 88%; padding-top: 0; padding-right: env(safe-area-inset-right);
+      border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, .2); }
+    #detail .back { display: none; }
+    #detail .grab { display: block; width: 100%; height: 28px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+    #detail .grab span { display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: #C4C9CD; }
+    #detail .dtop { position: absolute; top: 4px; right: 4px; padding: 0; }
+    #detail .x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #555; cursor: pointer; }
+    #dbody { padding-top: 0; }
+    #dname { margin-top: 0; margin-right: 40px; }
+    #detail:not(.full) .rest { display: none; }
+    #detail:not(.full) .more { display: block; width: 100%; min-height: 44px; margin-top: -8px; font: inherit; font-weight: 600; color: #0277BD;
+      background: none; border: 0; cursor: pointer; }
+    .acts .go, .acts .star { min-height: 44px; }
+    .acts2 button { padding: 12px 0; }
+    #status { z-index: 1002; } /* messages like "Address copied." show above the sheet */
+  }
+  html.dark #detail { background: #1E2327; border-color: #3B444B; }
+  html.dark .chip.st { background: #2F363C; color: #C9CED3; }
+  html.dark .acts .star { background: #262C31; border-color: #3B444B; }
+  html.dark .notes { background: #262C31; }
+  html.dark #detail .grab span { background: #5B646B; }
+  html.dark #detail .x { color: #A7B0B7; }
+  html.dark #detail .more { color: #5CC2F5; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 <script>
@@ -338,6 +382,11 @@ darkQuery.addEventListener('change', applyTheme);
 </aside>
 <button id="toggle" type="button" aria-controls="panel" aria-expanded="false">List</button>
 <button id="shut" type="button" aria-controls="panel"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+<section id="detail" hidden aria-labelledby="dname">
+  <button type="button" class="grab" aria-label="Show all details" aria-expanded="false"><span></span></button>
+  <div class="dtop"><button type="button" class="back">← Back to the list</button><button type="button" class="x" aria-label="Close details"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div id="dbody"></div>
+</section>
 <main id="map" aria-label="Map of projects"></main>
 <div id="status" role="status">Loading sheet…</div>
 <div id="signin" hidden role="dialog" aria-labelledby="signin-msg" tabindex="-1"><p id="signin-msg"></p><div id="gbtn"></div></div>
@@ -495,16 +544,6 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // Star toggles: the icon font's star, outlined when off. The button's text or aria-label carries the meaning.
 const starIcon = on => `<span class="material-symbols-outlined${on ? '' : ' hollow'}" aria-hidden="true">star</span>`;
 const starLabel = on => starIcon(on) + (on ? ' Starred' : ' Star');
-function popup(r) {
-  const rows = FIELDS.filter(f => String(r[f] || '').trim())
-    .map(f => `<dt>${esc(f)}</dt><dd>${esc(r[f])}</dd>`).join('');
-  const dest = encodeURIComponent(`${r.Lat},${r.Lng}`);
-  return `<h3>${esc(r['Name'] || 'Untitled')}</h3><dl>${linkPhones(rows)}</dl>` +
-    `<a class="directions" href="https://www.google.com/maps/dir/?api=1&destination=${dest}" target="_blank" rel="noopener">Directions ↗</a>` +
-    (r['Address'] ? `<button type="button" class="copy" data-copy="${esc(r['Address'])}">Copy address</button>` : '') +
-    `<button type="button" class="star" data-k="${esc(keyOf(r))}" aria-pressed="false">${starLabel(false)}</button>` +
-    (canEdit ? '<br><button type="button" class="edit">Edit</button><button type="button" class="del">Delete</button>' : '');
-}
 
 // Turns US phone numbers (512-555-0100, (512) 555 0100, +1 512.555.0100) in escaped HTML into tap-to-call links.
 const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/g;
@@ -594,25 +633,6 @@ async function copyText(text, done) {
   try { await navigator.clipboard.writeText(text); flash(done); }
   catch (e) { prompt('Copy this:', text); }
 }
-map.on('popupopen', e => {
-  const btn = e.popup.getElement().querySelector('.copy');
-  if (btn) btn.onclick = () => copyText(btn.dataset.copy, 'Address copied.');
-  const it = items.find(x => x.marker === e.popup._source);
-  const edit = e.popup.getElement().querySelector('.edit'), del = e.popup.getElement().querySelector('.del');
-  if (it && edit) edit.onclick = () => editForm(it);
-  if (it && del) del.onclick = async () => {
-    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nThe row is moved to the sheet's Deleted tab.`)) return;
-    del.disabled = true;
-    try { await change({ action: 'delete' }, it); flash('Deleted.'); }
-    catch (err) { del.disabled = false; alert(err.message); }
-  };
-  const star = e.popup.getElement().querySelector('.star');
-  if (!star) return;
-  const k = star.dataset.k;
-  const paint = () => { star.innerHTML = starLabel(stars.has(k)); star.setAttribute('aria-pressed', stars.has(k)); };
-  paint();
-  star.onclick = () => { toggleStar(k); paint(); };
-});
 // Editing (sheet editors only; the web app checks again): the popup becomes a form of the columns this sheet has.
 let canEdit = false;
 function editForm(it) {
@@ -663,13 +683,12 @@ async function change(body, it) {
   use(out.rows ? out : await getData('Please sign in again.'), true); // the web app sends the fresh rows back
 }
 
-// Star or unstar a project (from its popup or its list row), then update the open popup, Show dropdown and list.
+// Star or unstar a project (from its details or its list row), then update the details, Show dropdown and list.
 function toggleStar(k) {
   stars.has(k) ? (stars.delete(k), unstarred.add(k)) : stars.add(k);
   keepUnstarred = true;
   localStorage.setItem(STARS, JSON.stringify([...stars]));
-  const pop = document.querySelector('.leaflet-popup .star');
-  if (pop && pop.dataset.k === k) { pop.innerHTML = starLabel(stars.has(k)); pop.setAttribute('aria-pressed', stars.has(k)); }
+  paintStar();
   refreshShowMenu();
 }
 async function share() {
@@ -705,8 +724,94 @@ $('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.ta
 const narrow = matchMedia('(max-width: 700px)');
 function setPanel(open) { panel.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); toggle.textContent = open ? 'Map' : 'List'; }
 toggle.onclick = () => setPanel(!panel.classList.contains('open'));
+// Project details (pins and list rows open them): over the side panel on desktop, with Back returning to the list;
+// on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
+const detail = $('detail'), grab = detail.querySelector('.grab');
+let shownItem = null, returnFocus = null;
+function openDetail(it, refresh) { // refresh: the same project's rows were reloaded, so don't move the map or focus
+  if (!shownItem || !detail.contains(document.activeElement)) returnFocus = document.activeElement;
+  shownItem = it;
+  const r = it.r, [label, bg, fg] = LAYERS[it.layer];
+  const wide = f => f === 'Address' || f === 'General Contractor';
+  const rows = FIELDS.filter(f => f !== 'Notes' && String(r[f] || '').trim())
+    .map(f => `<div${wide(f) ? ' class="wide"' : ''}><dt>${esc(f)}</dt><dd>${esc(r[f])}</dd></div>`).join('');
+  const facts = [r['Project Value'], r['Category']].filter(Boolean).map(esc).join(' · ');
+  const dest = encodeURIComponent(`${r.Lat},${r.Lng}`);
+  $('dbody').innerHTML = `<h2 id="dname" tabindex="-1">${esc(r['Name'] || 'Untitled')}</h2>` +
+    `<p class="chips"><span class="chip" style="background:${bg};color:${fg}">${esc(label.split(' (')[0])}</span>` +
+    (r['Status'] ? `<span class="chip st">${esc(r['Status'])}</span>` : '') + '</p>' +
+    (facts ? `<p class="facts">${facts}</p>` : '') +
+    `<p class="acts"><a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${dest}" target="_blank" rel="noopener">Directions</a>` +
+    '<button type="button" class="star"></button></p><button type="button" class="more">Show all details</button>' +
+    `<div class="rest"><dl>${linkPhones(rows)}</dl>` + (r['Notes'] ? `<p class="notes">${linkPhones(esc(r['Notes']))}</p>` : '') +
+    '<p class="acts2">' + (r['Address'] ? '<button type="button" class="copy">Copy address</button>' : '') +
+    (canEdit ? '<button type="button" class="edit">Edit</button><button type="button" class="del">Delete</button>' : '') + '</p></div>';
+  paintStar();
+  if (refresh) return;
+  setFull(false);
+  detail.hidden = false;
+  detail.scrollTop = 0;
+  if (narrow.matches) { // keep the pin in view above the sheet
+    const p = map.latLngToContainerPoint(it.marker.getLatLng()), size = map.getSize();
+    map.panBy([p.x - size.x / 2, p.y - size.y * .3], { animate: !calm });
+  } else {
+    if (panel.classList.contains('shut')) setShut(false);
+    panel.inert = true; // Tab stays in the details while they cover the panel
+  }
+  $('dname').focus({ preventScroll: true });
+}
+function closeDetail() {
+  if (detail.hidden) return;
+  const hadFocus = detail.contains(document.activeElement), it = shownItem;
+  detail.hidden = true;
+  shownItem = null;
+  panel.inert = panel.classList.contains('shut') && !narrow.matches;
+  // Back to where they came from; the list may have been redrawn (a star does that), so find its row again.
+  const back = returnFocus?.isConnected ? returnFocus : $('list').querySelector(`[data-i="${it.i}"]`);
+  if (hadFocus && back) back.focus({ preventScroll: true });
+}
+function setFull(full) {
+  detail.classList.toggle('full', full);
+  grab.setAttribute('aria-expanded', full);
+  grab.setAttribute('aria-label', full ? 'Show less' : 'Show all details');
+}
+function paintStar() {
+  const b = detail.querySelector('.star');
+  if (b && shownItem) { b.innerHTML = starLabel(stars.has(shownItem.key)); b.setAttribute('aria-pressed', stars.has(shownItem.key)); }
+}
+detail.onclick = async e => {
+  const b = e.target.closest('button'), it = shownItem;
+  if (!b || !it) return;
+  if (b.matches('.back, .x')) closeDetail();
+  else if (b === grab) { if (swiped) swiped = false; else setFull(!detail.classList.contains('full')); }
+  else if (b.matches('.more')) setFull(true);
+  else if (b.matches('.star')) { toggleStar(it.key); paintStar(); }
+  else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
+  else if (b.matches('.edit')) { if (narrow.matches) closeDetail(); editForm(it); }
+  else if (b.matches('.del')) {
+    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nThe row is moved to the sheet's Deleted tab.`)) return;
+    b.disabled = true;
+    try { await change({ action: 'delete' }, it); flash('Deleted.'); }
+    catch (err) { b.disabled = false; alert(err.message); }
+  }
+};
+// Phones: swipe the handle up to expand, down to shrink or close. A tap (or Enter) toggles.
+let startY = null, swiped = false;
+grab.addEventListener('pointerdown', e => { startY = e.clientY; swiped = false; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointercancel', () => { startY = null; });
+grab.addEventListener('pointerup', e => {
+  if (startY === null) return;
+  const dy = e.clientY - startY;
+  startY = null;
+  if (Math.abs(dy) < 25) return; // a tap: the click handler toggles
+  swiped = true;
+  if (dy < 0) setFull(true); else if (detail.classList.contains('full')) setFull(false); else closeDetail();
+});
+map.on('click', closeDetail);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.editpop')) closeDetail(); });
 // Desktop: the edge tab hides the panel (remembered). Phones ignore it and keep their List/Map button.
 function setShut(shut) {
+  if (shut) closeDetail();
   panel.classList.toggle('shut', shut);
   localStorage.setItem('panelShut', shut ? '1' : '');
   panel.inert = shut && !narrow.matches; // keep Tab out of the hidden panel
@@ -834,9 +939,9 @@ $('list').onclick = e => {
   $('list').querySelector('.selected')?.classList.remove('selected');
   btn.classList.add('selected');
   if (narrow.matches) setPanel(false);
-  // The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then open it and make it bounce.
+  // The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then show its details and make it bounce.
   cluster.zoomToShowLayer(marker, () => {
-    marker.openPopup();
+    openDetail(items[btn.dataset.i]);
     const el = marker.getElement()?.querySelector('.pin');
     if (el) { el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked'); }
   });
@@ -1051,13 +1156,16 @@ function show(reply, again) {
     const lat = parseFloat(r.Lat), lng = parseFloat(r.Lng);
     if (!isFinite(lat) || !isFinite(lng)) { missing++; continue; }
     const key = keyOf(r), layer = layerFor(r), mark = marks[key]?.[0];
-    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name']), title: r['Name'] || '' }).bindPopup(() => popup(r)); // built when opened, not for every pin up front
+    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name']), title: r['Name'] || '' });
     const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
-    items.push({ r, key, marker, layer, text, mark, value: dollars(r['Project Value']) });
+    const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
+    marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
+    items.push(it);
   }
   // List order: tier, then biggest project value first.
   items.sort((a, b) => a.layer - b.layer || b.value - a.value || a.r['Name'].localeCompare(b.r['Name']));
   items.forEach((it, i) => { it.i = i; });
+  if (shownItem) { const now = items.find(it => it.key === shownItem.key); now ? openDetail(now, true) : closeDetail(); }
   const suggestions = new Set(items.flatMap(it => SUGGEST_FIELDS.map(f => String(it.r[f] || '').trim())).filter(Boolean));
   $('suggest').innerHTML = [...suggestions].sort().map(s => `<option value="${esc(s)}">`).join('');
 

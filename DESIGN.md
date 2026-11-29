@@ -28,7 +28,7 @@ Interface, light / dark. Dark follows the device setting unless the footer's **T
 | Role | Light | Dark |
 |---|---|---|
 | Panel | `#fff` | `#1E2327` |
-| Inputs, floating controls, popups | `#fff` | `#262C31` |
+| Inputs, floating controls, edit popup | `#fff` | `#262C31` |
 | Borders | `#ccc` / `#ddd` | `#3B444B` |
 | Text | `#222` | `#E8EAED` |
 | Secondary text | `#666` | `#A7B0B7` |
@@ -43,13 +43,13 @@ satellite is never filtered.
 
 ## Type
 
-System font (`system-ui`). Body 14px/1.4; list meta and labels 12px; secondary 13px; popup titles 15px.
+System font (`system-ui`). Body 14px/1.4; list meta and labels 12px; secondary 13px; project details title 18px, the value line 15px semibold.
 On touch screens every text field and dropdown is at least 16px, or iPhones zoom the page when it is tapped.
 Counts use tabular numbers.
 
 ## Sizes and touch
 
-- On touch screens (`pointer: coarse`) every control is at least 44×44px: map buttons, popup actions, list stars,
+- On touch screens (`pointer: coarse`) every control is at least 44×44px: map buttons, project-details actions, list stars,
   the filter fold and Save/Cancel. With a mouse, map buttons are 30px.
 - Tier rows are 40px tall on phones.
 - Side panel 340px. Below 701px wide it becomes a sliding drawer opened by the List/Map button.
@@ -60,6 +60,10 @@ Counts use tabular numbers.
 
 - Filters fold away with "Hide filters"; folded, the link counts active filters ("Show filters (2 on)").
 - Desktop: a tab on the panel's edge hides the panel; the color Key appears while it's hidden.
+- Project details (from a pin or a list row): desktop shows them over the side panel, 340px, with "← Back to the list".
+  Phones show a bottom sheet (12px top corners): a short card with name, tier and status chips, value, Directions
+  (filled #0277BD) and Star (outlined); swipe up or "Show all details" for the rest, swipe down or tap the map to close.
+  The tapped pin is panned to 30% from the top so the sheet doesn't cover it.
 - Both choices are remembered on the device.
 - Motion: 0.1–0.2s ease-out, nothing decorative. With reduced motion turned on, nothing slides or scales, and the
   picked pin gets an outline instead of bouncing.
