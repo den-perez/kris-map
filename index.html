@@ -732,7 +732,9 @@ toggle.onclick = () => setPanel(!panel.classList.contains('open'));
 // on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
 const detail = $('detail'), grab = detail.querySelector('.grab');
 let shownItem = null, returnFocus = null;
-let picked = null; // key of the project last shown in the details; its list row stays highlighted after Back to the list
+// Key of the project last shown in the details: its list row stays highlighted and its pin stays big after Back to the list.
+let picked = null;
+const pickedItem = () => items.find(x => x.key === picked);
 // An icon swap rather than a class, because the cluster layer rebuilds a pin's element when it zooms in or out.
 function setActive(it, on) {
   it.marker.setIcon(pin(it.layer, iconFor(it.r), it.mark, it.r['Name'], on));
@@ -740,7 +742,8 @@ function setActive(it, on) {
 }
 function openDetail(it, refresh) { // refresh: the same project's rows were reloaded, so don't move the map or focus
   if (!shownItem || !detail.contains(document.activeElement)) returnFocus = document.activeElement;
-  if (shownItem && shownItem !== it) setActive(shownItem, false);
+  const prev = pickedItem();
+  if (prev && prev !== it) setActive(prev, false);
   shownItem = it;
   setActive(it, true);
   picked = it.key;
@@ -780,7 +783,6 @@ function closeDetail() {
   if (detail.hidden) return;
   const hadFocus = detail.contains(document.activeElement), it = shownItem;
   detail.hidden = true;
-  setActive(it, false);
   shownItem = null;
   editing = false;
   panel.inert = panel.classList.contains('shut') && !narrow.matches;
@@ -967,7 +969,7 @@ let hovered;
 function hover(it) {
   const m = it && cluster.getVisibleParent(it.marker); // null when the pin is filtered off the map
   if (m === hovered) return;
-  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(hovered === shownItem?.marker ? 2000 : 0); }
+  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(hovered === pickedItem()?.marker ? 2000 : 0); }
   hovered = m;
   if (m) { m.getElement()?.classList.add('hovered'); m.setZIndexOffset(1000); }
 }
@@ -1172,7 +1174,8 @@ function show(reply, again) {
     const lat = parseFloat(r.Lat), lng = parseFloat(r.Lng);
     if (!isFinite(lat) || !isFinite(lng)) { missing++; continue; }
     const key = keyOf(r), layer = layerFor(r), mark = marks[key]?.[0];
-    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name']), title: r['Name'] || '' });
+    const on = key === picked; // the reload keeps the last-opened project's pin big
+    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name'], on), title: r['Name'] || '', zIndexOffset: on ? 2000 : 0 });
     const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
     const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
     marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
