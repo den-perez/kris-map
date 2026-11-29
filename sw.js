@@ -19,8 +19,8 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   if (req.mode === 'navigate' && url.origin === location.origin) e.respondWith(page(req));
-  else if (TILE_HOSTS.includes(url.hostname)) e.respondWith(cacheFirst(req, TILES, true));
-  else if (STATIC_HOSTS.includes(url.hostname) || (url.origin === location.origin && !url.search)) e.respondWith(cacheFirst(req, APP));
+  else if (TILE_HOSTS.includes(url.hostname)) e.respondWith(cacheFirst(e, TILES, true));
+  else if (STATIC_HOSTS.includes(url.hostname) || (url.origin === location.origin && !url.search)) e.respondWith(cacheFirst(e, APP));
   // Anything else (the sheet's web app, Google sign-in) goes straight to the network as usual.
 });
 
@@ -38,14 +38,18 @@ async function page(req) {
 }
 
 // Tiles are requested with CORS (crossOrigin on the tile layers), so only real, readable images are kept.
-async function cacheFirst(req, name, tiles) {
-  const cache = await caches.open(name);
+// The map gets each new tile at once; saving it (and trimming old tiles) happens after.
+let added = 0;
+async function cacheFirst(e, name, tiles) {
+  const req = e.request, cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok || (!tiles && res.type === 'opaque')) {
-    await cache.put(req, res.clone());
-    if (tiles) cache.keys().then(keys => keys.length > MAX_TILES && Promise.all(keys.slice(0, keys.length - MAX_TILES).map(k => cache.delete(k))));
+    // shortcut: trims every 100 new tiles, so the cache can run up to 100 over MAX_TILES; fine at this size.
+    const saved = cache.put(req, res.clone()).then(() => tiles && ++added % 100 === 0 && cache.keys()
+      .then(keys => keys.length > MAX_TILES && Promise.all(keys.slice(0, keys.length - MAX_TILES).map(k => cache.delete(k)))));
+    e.waitUntil(saved.catch(() => {}));
   }
   return res;
 }

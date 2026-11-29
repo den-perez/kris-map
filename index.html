@@ -10,6 +10,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <meta name="theme-color" content="#0288D1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -343,7 +345,12 @@ function linkPhones(html) {
   return html.replace(PHONE, m => `<a href="tel:+1${m.replace(/\D/g, '').slice(-10)}">${m}</a>`);
 }
 
-const map = L.map('map', { zoomControl: false }).setView([30.45, -97.52], 10);
+// Opens on the area this sheet's map framed last time, so the first tiles are for the place it's about to show.
+const VIEW = `view_${sheet[0]}`, FIT = { padding: [20, 20], maxZoom: 14 };
+const map = L.map('map', { zoomControl: false });
+const lastView = (localStorage.getItem(VIEW) || '').split(',').map(Number); // west,south,east,north
+if (lastView.length === 4 && lastView.every(isFinite)) map.fitBounds([[lastView[1], lastView[0]], [lastView[3], lastView[2]]], FIT);
+else map.setView([30.45, -97.52], 10);
 L.control.zoom({ position: 'topright' }).addTo(map);
 
 // "Near me" button under the zoom buttons: centers the map on the viewer and drops a blue dot there.
@@ -620,7 +627,8 @@ function render() {
 // Zoom to fit the given pins; maxZoom keeps a single pin from zooming in to street level.
 function fit(list) {
   const bounds = L.latLngBounds(list.map(it => it.marker.getLatLng()));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 14 });
+  if (bounds.isValid()) map.fitBounds(bounds, FIT);
+  return bounds;
 }
 
 $('list').onclick = e => {
@@ -765,7 +773,7 @@ function showAge(updated) {
 // answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
 const SAVED = `data_${sheet[0]}`;
 // Saved copies, passes and change marks for every sheet.
-const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes)_/.test(k)).forEach(k => localStorage.removeItem(k));
+const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)_/.test(k)).forEach(k => localStorage.removeItem(k));
 
 // "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
 // A project that wasn't there is new; one whose columns changed is updated. Marks last a week on this device.
@@ -883,7 +891,8 @@ function show(reply, again) {
   legend = new Legend().addTo(map);
   const shown = render();
   if (!again) {
-    fit(shown.length ? shown : items); // nothing ticked: still frame the sheet's area
+    const framed = fit(shown.length ? shown : items); // nothing ticked: still frame the sheet's area
+    if (framed.isValid()) localStorage.setItem(VIEW, framed.toBBoxString());
     if ($('sort').value === 'near') $('sort').onchange(); // a shared "nearest" link: get this viewer's location
     // On a phone an empty map gives no clue what to do, so open the panel with the tier boxes.
     if (!shown.length && narrow.matches) setPanel(true);
