@@ -29,7 +29,9 @@
 
   #panel { width: 340px; flex: none; height: 100%; display: flex; flex-direction: column; background: #fff;
     border-right: 1px solid #ddd; box-sizing: border-box; z-index: 1001; }
-  #panel > * { margin: 0 12px; }
+  #panel > *, #opts > * { margin: 0 12px; }
+  #opts { display: contents; } /* only a wrapper, so phones can fold the filters away */
+  #optbtn { display: none; }
   #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #q { margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
   #q:focus, #sheet:focus { outline: 2px solid #0288D1; outline-offset: 0; }
@@ -70,6 +72,11 @@
     #tiers input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
     #tiers .swatch { width: 12px; height: 12px; }
     #all button { font-size: 15px; padding: 8px 0; }
+    /* Fold the filters away so the project list gets the room. */
+    #optbtn { display: block; align-self: start; min-height: 44px; font: inherit; font-size: 15px; font-weight: 600; color: #0277BD;
+      background: none; border: 0; padding: 0; cursor: pointer; }
+    #optbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+    #panel.folded #opts { display: none; }
   }
 
   #status { position: absolute; z-index: 1000; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -191,6 +198,8 @@
 <aside id="panel" aria-label="Projects">
   <select id="sheet" aria-label="Choose sheet"></select>
   <input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off" list="suggest"><datalist id="suggest"></datalist>
+  <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true">Hide filters</button>
+  <div id="opts">
   <div id="filters"></div>
   <fieldset id="tiers" aria-label="Show tiers"><div id="all" hidden><button type="button" data-all="1">Select all</button><button type="button" data-all="">Deselect all</button></div></fieldset>
   <label id="sortrow">Sort <select id="sort">
@@ -200,6 +209,7 @@
     <option value="near">Nearest to me</option>
   </select></label>
   <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
+  </div>
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -572,6 +582,16 @@ $('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.ta
 const narrow = matchMedia('(max-width: 700px)');
 function setPanel(open) { panel.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); toggle.textContent = open ? 'Map' : 'List'; }
 toggle.onclick = () => setPanel(!panel.classList.contains('open'));
+// Phones can fold the filters away; the button then says how many are narrowing the list.
+let filtersOn = 0;
+function setFolded(folded) {
+  panel.classList.toggle('folded', folded);
+  localStorage.setItem('filtersFolded', folded ? '1' : '');
+  $('optbtn').setAttribute('aria-expanded', !folded);
+  $('optbtn').textContent = folded ? 'Show filters' + (filtersOn ? ` (${filtersOn} on)` : '') : 'Hide filters';
+}
+$('optbtn').onclick = () => setFolded(!panel.classList.contains('folded'));
+setFolded(!!localStorage.getItem('filtersFolded'));
 
 // Accept either sheet's column names; Address may itself be "lat, lng".
 const COORDS = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/;
@@ -623,6 +643,8 @@ function render() {
   const [selAll, deselAll] = $('all').children;
   selAll.hidden = ticks === boxes.length;
   deselAll.hidden = ticks === 0;
+  filtersOn = picks.length + (ticks < boxes.length) + $('inview').checked;
+  setFolded(panel.classList.contains('folded'));
   const narrowed = words.length || picks.length;
   // List order: the Sort dropdown. `items` is already tier-then-value; the others re-sort a copy.
   const sort = $('sort').value;
