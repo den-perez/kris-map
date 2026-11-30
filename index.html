@@ -405,6 +405,8 @@
   html.dark #admin button:focus-visible, html.dark #admin a:focus-visible, html.dark #admin input:focus-visible { outline-color: #5CC2F5; }
 </style>
 <script>
+// Not inside other sites' pages: a framed map could trick an admin into clicking (GitHub Pages can't send frame headers).
+if (window.top !== window.self) document.documentElement.style.display = 'none';
 // Theme: '' follows the device, or 'light' / 'dark' from the footer's Theme button. Runs before the page draws, so no flash.
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => (localStorage.getItem('theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';

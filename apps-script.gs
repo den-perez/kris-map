@@ -111,7 +111,7 @@ function applyChange(b) {
 // The map's Admin page (admins only, see adminList): lists the Access tab, adds or removes people, makes them sheet
 // editors or not, and sets who counts as an admin. shortcut: any editor can grant edit rights here, even if the owner turned off "Editors can change
 // permissions" in Share settings (any admin, likewise); checking that needs the Drive scope (a new consent box), add it if that setting is used.
-const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+const EMAIL = /^[^\s@,;=+-][^\s@,;]*@[^\s@,;]+\.[^\s@,;]+$/; // no leading = + -: the sheet would take it as a formula
 function userChange(b, me) {
   if (b.action === 'fill') {
     const lock = LockService.getScriptLock();
@@ -131,7 +131,7 @@ function userChange(b, me) {
     try {
       const tab = ss.getSheetByName(ACCESS_TAB); // exists: the caller passed the Access check
       if (b.action === 'adduser') {
-        if (b.editor) try { ss.addEditor(who); } catch (err) { return { error: 'not google' }; }
+        if (b.editor && who !== me) try { ss.addEditor(who); } catch (err) { return { error: 'not google' }; } // own editing: 'self' rule
         if (!allowedEmails().has(who)) tab.appendRow([who]);
       } else if (b.action === 'removeuser') {
         const col = tab.getRange(1, 1, tab.getLastRow(), 1).getDisplayValues();
@@ -157,7 +157,8 @@ function userChange(b, me) {
       admin: admins.includes(e), ticked: ticked.has(e) })) };
 }
 // Who may open the Admin page: the owner, plus every sheet editor, or (once "Only people ticked Admin" is chosen on
-// the Admin page, script property ADMINS_ONLY) only people with anything in column B of the Access tab.
+// the Admin page, script property ADMINS_ONLY) only people with "admin" in column B of the Access tab. Any sheet editor
+// can type that in the sheet, so the owner should protect the Access tab (Data → Protect sheets and ranges) in that mode.
 const adminsOnly = () => !!PropertiesService.getScriptProperties().getProperty('ADMINS_ONLY');
 function adminList(editors) {
   const owner = (SpreadsheetApp.getActive().getOwner()?.getEmail() || '').toLowerCase(); // none on a shared drive
@@ -168,7 +169,7 @@ function markedAdmins() {
   const tab = SpreadsheetApp.getActive().getSheetByName(ACCESS_TAB);
   if (!tab || tab.getLastRow() < 1) return new Set();
   return new Set(tab.getRange(1, 1, tab.getLastRow(), 2).getDisplayValues()
-    .filter(([e, a]) => e.includes('@') && a.trim()).map(([e]) => e.trim().toLowerCase()));
+    .filter(([e, a]) => e.includes('@') && a.trim().toLowerCase() === 'admin').map(([e]) => e.trim().toLowerCase())); // not any note in B
 }
 function markAdmin(tab, email, on) {
   const col = tab.getRange(1, 1, tab.getLastRow(), 1).getDisplayValues();
