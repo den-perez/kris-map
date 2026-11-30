@@ -246,7 +246,7 @@ function passSecret() {
 
 // Asks Google whether the token is genuine, unexpired and made for this map; returns its email or ''.
 function verifiedEmail(token) {
-  if (!token) return '';
+  if (!token || String(token).split('.').length !== 3) return ''; // not a Google sign-in: don't spend quota asking
   const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
     { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) return '';
