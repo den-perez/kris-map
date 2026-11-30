@@ -1088,15 +1088,18 @@ function render() {
   put('sort', sort);
   put('view', inView ? '1' : '');
   history.replaceState(null, '', '?' + url);
-  $('list').innerHTML = listed.slice(0, LIST_LIMIT).map(it => {
-    const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
-      LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
-    return `<li><button type="button" data-i="${it.i}"${it.key === picked ? ' class="selected"' : ''}><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
+  $('list').innerHTML = listed.slice(0, LIST_LIMIT).map(it => rowHtml(it)).join('') +
+    (listed.length > LIST_LIMIT ? `<li class="more">${listed.length - LIST_LIMIT} more on the map. Search to narrow the list.</li>` : '');
+  return shown;
+}
+function rowHtml(it, extra) {
+  const sort = $('sort').value;
+  const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
+    LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
+  return `<li${extra ? ' class="extra"' : ''}><button type="button" data-i="${it.i}"${it.key === picked ? ' class="selected"' : ''}><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
       `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
       `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
       `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.key))}</button></li>`;
-  }).join('') + (listed.length > LIST_LIMIT ? `<li class="more">${listed.length - LIST_LIMIT} more on the map. Search to narrow the list.</li>` : '');
-  return shown;
 }
 
 // Zoom to fit the given pins; maxZoom keeps a single pin from zooming in to street level.
@@ -1346,7 +1349,12 @@ function show(reply, again) {
     const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
     marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
     marker.on('mouseover mouseout', e => { // hovering a pin lights up its list row
-      const row = $('list').querySelector(`[data-i="${it.i}"]`);
+      $('list').querySelector('.extra')?.remove();
+      let row = $('list').querySelector(`[data-i="${it.i}"]`);
+      if (!row && e.type === 'mouseover') { // past the listed 200: show its row at the bottom while hovered
+        $('list').insertAdjacentHTML('beforeend', rowHtml(it, true));
+        row = $('list').querySelector(`[data-i="${it.i}"]`);
+      }
       row?.classList.toggle('hot', e.type === 'mouseover');
       if (e.type === 'mouseover') row?.scrollIntoView({ block: 'nearest' });
     });
