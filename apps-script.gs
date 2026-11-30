@@ -113,13 +113,7 @@ function applyChange(b) {
 // permissions" in Share settings (any admin, likewise); checking that needs the Drive scope (a new consent box), add it if that setting is used.
 const EMAIL = /^[^\s@,;=+-][^\s@,;]*@[^\s@,;]+\.[^\s@,;]+$/; // no leading = + -: the sheet would take it as a formula
 function userChange(b, me) {
-  if (b.action === 'fill') {
-    const lock = LockService.getScriptLock();
-    lock.waitLock(20000); // map edits wait, so a row deleted mid-run can't shift the coordinates onto the wrong rows
-    let filled;
-    try { filled = fillCoordinates(); } finally { lock.releaseLock(); }
-    return { ...userChange({ action: 'users' }, me), ok: true, filled };
-  }
+  if (b.action === 'fill') return { ...userChange({ action: 'users' }, me), ok: true, filled: fillCoordinates() };
   const ss = SpreadsheetApp.getActive(), owner = (ss.getOwner()?.getEmail() || '').toLowerCase();
   if (b.action !== 'users') {
     const who = b.action === 'adminmode' ? me : String(b.email || '').trim().toLowerCase();
@@ -366,7 +360,18 @@ function onOpen() {
 
 // Copies Lat/Lng from an imported tab whose first columns are Address, Lat, Lng (e.g. a CSV
 // added with File → Import → Insert new sheet) into Master rows with the same Address and no Lat yet.
-function importCoordinates() {
+// Both rewrite the whole Lat/Lng column from a copy read at the start, so map edits and they wait for each other (one
+// script lock): otherwise a row deleted from the map mid-run would shift every coordinate below it onto the wrong row.
+// The menu, the hourly trigger and the map's Admin page all call these two names.
+function locked(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function importCoordinates() { return locked(importRows); }
+function fillCoordinates() { return locked(fillRows); }
+
+function importRows() {
   const ss = SpreadsheetApp.getActive();
   const source = ss.getSheets().find(s => s.getName() !== TAB && s.getLastRow() > 1 &&
     s.getRange(1, 1, 1, 3).getDisplayValues()[0].join('|') === 'Address|Lat|Lng');
@@ -395,7 +400,7 @@ function importCoordinates() {
   ss.toast(`Filled ${filled} rows from "${source.getName()}". You can delete that tab now.`, 'Map', 30);
 }
 
-function fillCoordinates() {
+function fillRows() {
   const sheet = SpreadsheetApp.getActive().getSheetByName(TAB);
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
   const addrCol = header.indexOf('Address');
