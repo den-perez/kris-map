@@ -1326,7 +1326,6 @@ function refreshShowMenu() {
 function show(reply, again) {
   const data = rowsOf(reply);
   canEdit = !!reply?.canEdit;
-  if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
     status.textContent = 'The sheet returned no projects. Check its Master tab has an Address column.';
@@ -1407,6 +1406,7 @@ if (savedReply) show(savedReply);
 // A fresh reply from the sheet: mark what changed, keep a copy on this device, and show it.
 // `again`: after an edit from this page, so the map is already showing an older copy.
 function use(reply, again) {
+  if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin; // every load: show() is skipped when nothing changed
   let before = null;
   try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
   noteChanges(before, rowsOf(reply));
