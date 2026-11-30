@@ -120,7 +120,8 @@
   /* The project shown in the details: its pin stays big with a dark ring, so it reads apart from a hover. */
   .active .pin { transform: rotate(-45deg) scale(1.5); box-shadow: 0 0 0 2px #fff, 0 0 0 5px #263238, 0 3px 10px rgba(0,0,0,.6); }
   html.dark .active .pin { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #4FC3F7, 0 3px 10px rgba(0,0,0,.6); } /* the dark ring vanishes on dark tiles */
-  .marker-cluster.hovered div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
+  .marker-cluster:hover { z-index: 10000 !important; } /* Leaflet sets z-index inline; the bubble under the mouse comes to the front */
+  .marker-cluster.hovered div, .marker-cluster:hover div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   #signin { position: fixed; z-index: 1003; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
