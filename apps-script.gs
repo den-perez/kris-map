@@ -32,6 +32,7 @@ function doGet(e) {
     const extra = {};
     if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) extra.pass = makePass(email);
     if (isEditor(email, true)) extra.canEdit = true;
+    if (isAdmin(email, true)) extra.canAdmin = true;
     const head = JSON.stringify(extra).slice(1, -1);
     if (head) json = '{' + head + ',' + json.slice(1);
   }
@@ -40,7 +41,9 @@ function doGet(e) {
 
 // Edits from the map: only for people on the Access tab who are also editors of this spreadsheet (checked here on
 // every request, whatever the map shows). Body (JSON): { pass | token, action: 'edit' | 'delete',
-// match: { name, address } as the map last saw the row, values: { column: text } for edit }.
+// match: { name, address } as the map last saw the row, values: { column: text } for edit }, or for the Admin page
+// action: 'users' | 'adduser' | 'removeuser' | 'editor' | 'admin' with { email, editor | admin: true/false }, or
+// 'adminmode' with { only: true/false }, or 'fill' to run Fill coordinates (see userChange). Those need an admin, not an editor (see adminList).
 // Deleted rows are copied to a "Deleted" tab first, so they can be put back by hand.
 const EDITABLE = PUBLIC_COLUMNS.filter(c => c !== 'Lat' && c !== 'Lng');
 const DELETED_TAB = 'Deleted';
@@ -51,7 +54,7 @@ function doPost(e) {
   if (out.ok) {
     // The new rows go to the Worker now, and straight back to this editor, whose next Worker read could be a minute stale.
     try { pushToMap(); } catch (err) { /* DIRTY stays set, so the next check retries */ }
-    text = '{"ok":true,"canEdit":true,' + cachedRowsJson().slice(1);
+    if (!out.users) text = '{"ok":true,"canEdit":true,' + (out.canAdmin ? '"canAdmin":true,' : '') + cachedRowsJson().slice(1);
   }
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
@@ -59,7 +62,11 @@ function applyChange(b) {
   const pass = b.pass ? readPass(b.pass) : null;
   const email = pass ? pass.e : verifiedEmail(b.token);
   if (!email) return { error: 'signin' };
-  if (!allowedEmails().has(email) || !isEditor(email)) return { error: 'not an editor' };
+  if (!allowedEmails().has(email)) return { error: 'not an editor' };
+  if (['users', 'adduser', 'removeuser', 'editor', 'admin', 'adminmode', 'fill'].includes(b.action)) {
+    return isAdmin(email) ? userChange(b, email) : { error: 'not an admin' };
+  }
+  if (!isEditor(email)) return { error: 'not an editor' };
   if (!b.match || typeof b.match.name !== 'string' || typeof b.match.address !== 'string') return { error: 'bad request' };
 
   const lock = LockService.getScriptLock();
@@ -96,11 +103,78 @@ function applyChange(b) {
       }
     } else return { error: 'bad request' };
     clearMapCache(); // script writes don't fire onEdit
-    return { ok: true };
+    return { ok: true, canAdmin: isAdmin(email, true) };
   } finally {
     lock.releaseLock();
   }
 }
+// The map's Admin page (admins only, see adminList): lists the Access tab, adds or removes people, makes them sheet
+// editors or not, and sets who counts as an admin. shortcut: any editor can grant edit rights here, even if the owner turned off "Editors can change
+// permissions" in Share settings (any admin, likewise); checking that needs the Drive scope (a new consent box), add it if that setting is used.
+const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+function userChange(b, me) {
+  if (b.action === 'fill') {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000); // map edits wait, so a row deleted mid-run can't shift the coordinates onto the wrong rows
+    let filled;
+    try { filled = fillCoordinates(); } finally { lock.releaseLock(); }
+    return { ...userChange({ action: 'users' }, me), ok: true, filled };
+  }
+  const ss = SpreadsheetApp.getActive(), owner = (ss.getOwner()?.getEmail() || '').toLowerCase();
+  if (b.action !== 'users') {
+    const who = b.action === 'adminmode' ? me : String(b.email || '').trim().toLowerCase();
+    if (!EMAIL.test(who) || who.length > 254) return { error: 'bad email' };
+    if (who === me && b.action !== 'adduser' && b.action !== 'adminmode') return { error: 'self' }; // nobody locks themselves out
+    if (who === owner && b.action !== 'adduser' && b.action !== 'adminmode') return { error: 'owner' };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const tab = ss.getSheetByName(ACCESS_TAB); // exists: the caller passed the Access check
+      if (b.action === 'adduser') {
+        if (b.editor) try { ss.addEditor(who); } catch (err) { return { error: 'not google' }; }
+        if (!allowedEmails().has(who)) tab.appendRow([who]);
+      } else if (b.action === 'removeuser') {
+        const col = tab.getRange(1, 1, tab.getLastRow(), 1).getDisplayValues();
+        for (let r = col.length; r >= 1; r--) if (col[r - 1][0].trim().toLowerCase() === who) tab.deleteRow(r);
+        if (editorList().includes(who)) ss.removeEditor(who);
+      } else if (b.action === 'admin') {
+        markAdmin(tab, who, !!b.admin);
+      } else if (b.action === 'adminmode') {
+        if (b.only && me !== owner) markAdmin(tab, me, true); // so whoever turns it on is still an admin
+        PropertiesService.getScriptProperties().setProperty('ADMINS_ONLY', b.only ? '1' : '');
+      } else if (b.editor) {
+        try { ss.addEditor(who); } catch (err) { return { error: 'not google' }; }
+      } else ss.removeEditor(who);
+      CacheService.getScriptCache().remove('editors');
+      clearMapCache(); // the Worker needs the new Access and editor lists
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  const editors = editorList(), admins = adminList(editors), ticked = markedAdmins();
+  return { ok: b.action !== 'users', url: ss.getUrl(), me, adminsOnly: adminsOnly(),
+    users: [...allowedEmails()].sort().map(e => ({ email: e, editor: editors.includes(e), owner: e === owner,
+      admin: admins.includes(e), ticked: ticked.has(e) })) };
+}
+// Who may open the Admin page: the owner, plus every sheet editor, or (once "Only people ticked Admin" is chosen on
+// the Admin page, script property ADMINS_ONLY) only people with anything in column B of the Access tab.
+const adminsOnly = () => !!PropertiesService.getScriptProperties().getProperty('ADMINS_ONLY');
+function adminList(editors) {
+  const owner = (SpreadsheetApp.getActive().getOwner()?.getEmail() || '').toLowerCase(); // none on a shared drive
+  return adminsOnly() ? [owner, ...markedAdmins()].filter(Boolean) : editors;
+}
+function isAdmin(email, cached) { return adminList(editorEmails(cached)).includes(email); }
+function markedAdmins() {
+  const tab = SpreadsheetApp.getActive().getSheetByName(ACCESS_TAB);
+  if (!tab || tab.getLastRow() < 1) return new Set();
+  return new Set(tab.getRange(1, 1, tab.getLastRow(), 2).getDisplayValues()
+    .filter(([e, a]) => e.includes('@') && a.trim()).map(([e]) => e.trim().toLowerCase()));
+}
+function markAdmin(tab, email, on) {
+  const col = tab.getRange(1, 1, tab.getLastRow(), 1).getDisplayValues();
+  for (let r = 1; r <= col.length; r++) if (col[r - 1][0].trim().toLowerCase() === email) tab.getRange(r, 2).setValue(on ? 'admin' : '');
+}
+
 // After the map changes an address: new Lat/Lng right away (or "not found", like Fill coordinates).
 function placeRow(sheet, header, row, address) {
   const latCol = header.indexOf('Lat');
@@ -118,14 +192,15 @@ function placeRow(sheet, header, row, address) {
 // Owner or editor of this spreadsheet (viewers and commenters aren't).
 // `cached`: page loads reuse the list for CACHE_SECONDS, since asking Drive is slow. It only decides whether the map
 // shows Edit; doPost asks Drive every time, so a removed editor can't change anything.
-function isEditor(email, cached) {
+function isEditor(email, cached) { return editorEmails(cached).includes(email); }
+function editorEmails(cached) {
   const cache = cached && CacheService.getScriptCache();
   let list = cache && cache.get('editors');
   if (!list) {
     list = editorList().join('\n');
     if (cache) cache.put('editors', list, CACHE_SECONDS);
   }
-  return list.split('\n').includes(email);
+  return list.split('\n');
 }
 function editorList() {
   const ss = SpreadsheetApp.getActive();
@@ -232,7 +307,8 @@ function pushToMap() {
   const worker = props.getProperty('WORKER_URL'), key = props.getProperty('SHEET_KEY');
   if (!worker || !key) return false;
   const dirty = props.getProperty('DIRTY');
-  const body = JSON.stringify({ access: [...allowedEmails()], editors: editorList() }) + '\n' + cachedRowsJson();
+  const editors = editorList();
+  const body = JSON.stringify({ access: [...allowedEmails()], editors, admins: adminList(editors) }) + '\n' + cachedRowsJson();
   const res = UrlFetchApp.fetch(worker.replace(/\/+$/, '') + '/push?sheet=' + encodeURIComponent(key), {
     method: 'post', contentType: 'text/plain; charset=utf-8', payload: body, muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + passSecret() },
@@ -330,7 +406,7 @@ function fillCoordinates() {
     sheet.getRange(1, latCol + 1, 1, 2).setValues([['Lat', 'Lng']]);
   }
   const n = sheet.getLastRow() - 1;
-  if (n < 1) return;
+  if (n < 1) return 'No rows to fill.';
 
   const addresses = sheet.getRange(2, addrCol + 1, n, 1).getValues();
   const coordsRange = sheet.getRange(2, latCol + 1, n, 2);
@@ -360,9 +436,10 @@ function fillCoordinates() {
     coordsRange.setValues(coords); // save progress even if something above throws
     clearMapCache(); // script writes don't fire onEdit
   }
-  SpreadsheetApp.getActive().toast(
-    `Filled ${filled}. Not found: ${notFound}.` + (left ? ` ${left} left, run it again${stopped ? ' later' : ''}.` : '') +
-    (stopped ? ` Stopped: ${stopped}` : ''), 'Map', 30);
+  const msg = `Filled ${filled}. Not found: ${notFound}.` + (left ? ` ${left} left, run it again${stopped ? ' later' : ''}.` : '') +
+    (stopped ? ` Stopped: ${stopped}` : '');
+  try { SpreadsheetApp.getActive().toast(msg, 'Map', 30); } catch (e) { /* run from the map's Admin page: no sheet open */ }
+  return msg;
 }
 
 const GEOCODE_PAUSE_MS = 500;

@@ -2,7 +2,7 @@
 // here (Apps Script itself takes 5-20 s to answer). The sheet stays the source of truth; edits still go to Apps Script.
 //   GET  /?sheet=<key>&pass=…  or  &token=<Google sign-in>  → the rows, for people on that sheet's Access tab
 //   POST /push?sheet=<key>   Authorization: Bearer <PASS_SECRET>
-//        body: {"access":[emails],"editors":[emails]} + "\n" + {"updated":…,"rows":[…]}
+//        body: {"access":[emails],"editors":[emails],"admins":[emails]} + "\n" + {"updated":…,"rows":[…]}
 // Settings: PASS_SECRET (a secret) must equal PASS_SECRET in every sheet's script properties, so a pass made here
 // also works for edits there. DATA is a KV namespace; the free plan allows 1,000 writes a day, so sheets push at
 // most once a minute, and every 5 minutes after a busy day's first 400 (see pushIfChanged in apps-script.gs).
@@ -26,14 +26,16 @@ export default {
     const stored = await env.DATA.get('sheet:' + sheet);
     if (!stored) return reply('{"error":"no data"}', 503); // this sheet hasn't pushed yet
     const cut = stored.indexOf('\n'); // JSON never contains a raw newline, so this splits head from rows
-    const { access, editors } = JSON.parse(stored.slice(0, cut));
+    const { access, editors, admins = [] } = JSON.parse(stored.slice(0, cut));
     if (!access.includes(email)) return reply(JSON.stringify({ error: 'not allowed', email }));
 
-    // Same extras as the web app: a new pass (after a Google sign-in, then daily), and canEdit for sheet editors.
+    // Same extras as the web app: a new pass (after a Google sign-in, then daily), canEdit for sheet editors and
+    // canAdmin for whoever may open the Admin page (the sheet works that out and pushes the list).
     // Spliced onto the stored rows rather than parsing them: a big sheet would blow the free plan's CPU limit.
     const extra = {};
     if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) extra.pass = await makePass(email, env);
     if (editors.includes(email)) extra.canEdit = true;
+    if (admins.includes(email)) extra.canAdmin = true;
     const head = JSON.stringify(extra).slice(1, -1), rows = stored.slice(cut + 1);
     return reply(head ? '{' + head + ',' + rows.slice(1) : rows);
   },
@@ -49,7 +51,8 @@ async function push(req, env, sheet) {
   const body = await req.text(), cut = body.indexOf('\n');
   let head;
   try { head = JSON.parse(body.slice(0, cut)); } catch (e) { /* checked below */ }
-  if (cut < 0 || !Array.isArray(head?.access) || !Array.isArray(head?.editors) || !body.startsWith('{"updated":', cut + 1)) {
+  if (cut < 0 || !Array.isArray(head?.access) || !Array.isArray(head?.editors) ||
+    (head.admins !== undefined && !Array.isArray(head.admins)) || !body.startsWith('{"updated":', cut + 1)) {
     return reply('{"error":"bad push"}', 400);
   }
   await env.DATA.put('sheet:' + sheet, body);
