@@ -67,7 +67,7 @@
   #list .meta { grid-column: 2; color: #666; font-size: 12px; }
   .tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 11px; font-weight: 600;
     background: #FFF3C4; color: #5D4300; border: 1px solid #E6C200; vertical-align: 1px; }
-  /* Yellow dot on pins of projects that are new or changed this week. */
+  /* Yellow dot on pins of projects that are new or changed in the last 30 days. */
   .badge { position: absolute; top: -6px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #FFD600; border: 2px solid #263238; }
   #list .more { padding: 10px 12px; color: #666; font-size: 13px; }
   #toggle { display: none; }
@@ -510,7 +510,7 @@ function money(v) {
 
 // Months counted like when(): this month and the Start dropdown's choices.
 const thisMonth = () => new Date().getFullYear() * 12 + new Date().getMonth();
-// Filters that aren't a plain column match: start-date windows and "new or updated this week".
+// Filters that aren't a plain column match: start-date windows and "new or updated in the last 30 days".
 const SPECIAL = {
   Start: (it, v) => { const w = when(it.r['Start Date']), m = thisMonth(); return v === 'started' ? w < m : w >= m && w < m + Number(v); },
   Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.key) || unstarred.has(it.key) : true,
@@ -1103,8 +1103,8 @@ const SAVED = `data_${sheet[0]}`;
 const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)_/.test(k)).forEach(k => localStorage.removeItem(k));
 
 // "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
-// A project that wasn't there is new; one whose columns changed is updated. Marks last a week on this device.
-const CHANGES = `changes_${sheet[0]}`, MARK_DAYS = 7;
+// A project that wasn't there is new; one whose columns changed is updated. Marks last 30 days on this device.
+const CHANGES = `changes_${sheet[0]}`, MARK_DAYS = 30;
 const keyOf = r => `${r['Name'] || r['Project Name'] || ''}|${r['Address'] || ''}`;
 function loadMarks() {
   let marks = {};

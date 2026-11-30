@@ -20,7 +20,7 @@ list, so color is never the only signal.
 
 - **Cluster bubbles** are white with a `#455A64` ring and `#263238` numbers. No pin is white, so a bubble never
   reads as a tier or as a Contractors pin. Keep it that way when adding layers.
-- **New/changed this week:** `#FFD600` dot on the pin; `#FFF3C4` / `#5D4300` "New" chip in the list.
+- **New/changed in the last 30 days:** `#FFD600` dot on the pin; `#FFF3C4` / `#5D4300` "New" chip in the list.
 - **Starred:** gold `#8D6E00` (dark mode `#F2C94C`); off `#757575`.
 
 Interface, light / dark. Dark follows the device setting unless the footer's **Theme** button (Auto → Light → Dark, remembered per device) picks one:
