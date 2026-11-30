@@ -79,6 +79,8 @@ Only the columns in `PUBLIC_COLUMNS` at the top of `apps-script.gs` leave the sh
 
 The map page and web app URL are public, but the web app hands out data only to visitors signed in with Google whose email is on that sheet's **Access** tab. Each sheet has its own list. Viewers never get access to the sheet itself. After signing in with Google, the sheet's script gives that device a 7-day pass, renewed each day they use the map, so regular viewers rarely see the sign-in screen. The Access tab is still checked on every visit, so removing someone takes effect on their next load. **Sign out** at the bottom of the panel deletes the pass. To cancel everyone's pass at once, make a new secret and set it as `PASS_SECRET` in the Worker (**Settings → Variables and Secrets**) and in **both** sheets' Apps Script (**Project Settings → Script properties**), then run **Map → Connect to the fast map** in each sheet. Change all three: the Worker checks passes with its own copy, and a sheet whose secret doesn't match the Worker's can't send it updates, so the map would quietly stop changing. Don't just delete `PASS_SECRET` from a sheet: it would make itself a new one that doesn't match.
 
+The sign-in page and the bottom of the panel say the map is confidential and for the sales team's internal use only, and a **Privacy** link explains what's collected: the email (checked against Access), the pass and saved copy on the device (cleared by Sign out), who deleted a project, and that data goes through Cloudflare and address lookups through OpenStreetMap. The text is `PRIVACY` in `index.html`; update it if what the map stores changes.
+
 ### Google sign-in setup (once)
 
 The sign-in button needs an OAuth client ID from Google Cloud:

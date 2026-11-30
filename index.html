@@ -124,9 +124,19 @@
   .marker-cluster.hovered div, .marker-cluster:hover div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
   #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
   #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
-  #signin { position: fixed; z-index: 1003; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
-    box-sizing: border-box; padding: 20px; background: #fff; border-radius: 10px; box-shadow: 0 4px 24px rgba(0,0,0,.25); text-align: center; }
-  #signin p { margin: 0 0 14px; text-wrap: balance; }
+  /* Sign-in page: covers the map with a frosted backdrop and a centered card. */
+  #signin { position: fixed; z-index: 1003; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+    background: rgba(240, 244, 247, .85); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #signin[hidden] { display: none; }
+  #signin .card { width: min(360px, 100%); box-sizing: border-box; padding: 28px 24px 20px; background: #fff; border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.18); text-align: center; }
+  #signin img { display: block; margin: 0 auto 12px; border-radius: 12px; }
+  #signin h1 { margin: 0 0 6px; font-size: 20px; }
+  #signin p { margin: 0 0 18px; text-wrap: balance; }
+  #signin .legal { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #eee; font-size: 12px; color: #666; text-align: left; }
+  .priv { font-size: 12px; color: #666; text-align: left; margin-top: 8px; }
+  .priv summary { cursor: pointer; color: #0277BD; text-decoration: underline; width: max-content; }
+  .priv p { margin: 6px 0 0; line-height: 1.45; text-wrap: pretty; }
   #signin:focus { outline: none; } /* focused only so Tab starts here; it isn't a control itself */
   #gbtn { display: flex; justify-content: center; min-height: 44px; }
   #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -237,6 +247,10 @@
   html.dark #listtools { color: #C9CED3; }
   html.dark #count { border-bottom-color: #2E353A; }
   html.dark #who { border-top-color: #2E353A; }
+  html.dark #signin { background: rgba(18, 22, 25, .85); }
+  html.dark #signin .legal { border-top-color: #3B444B; }
+  html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
+  html.dark .priv summary { color: #5CC2F5; }
   html.dark #list button { border-bottom-color: #2A3035; }
   html.dark #list button:hover,
   html.dark #list button.hot,
@@ -274,7 +288,7 @@
   html.dark #toggle,
   html.dark #shut,
   html.dark #status,
-  html.dark #signin,
+  html.dark #signin .card,
   html.dark .legend,
   html.dark .basemap,
   html.dark .locate,
@@ -388,7 +402,16 @@ darkQuery.addEventListener('change', applyTheme);
 </section>
 <main id="map" aria-label="Map of projects"></main>
 <div id="status" role="status">Loading sheet…</div>
-<div id="signin" hidden role="dialog" aria-labelledby="signin-msg" tabindex="-1"><p id="signin-msg"></p><div id="gbtn"></div></div>
+<div id="signin" hidden role="dialog" aria-modal="true" aria-labelledby="signin-title" aria-describedby="signin-msg" tabindex="-1">
+  <div class="card">
+    <img src="icon-192.png" alt="" width="56" height="56">
+    <h1 id="signin-title">Projects Map</h1>
+    <p id="signin-msg"></p>
+    <div id="gbtn"></div>
+    <p class="legal">Confidential: for the sales team's internal use only. Please don't share project details outside the team.</p>
+    <details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>
+  </div>
+</div>
 <script>
 // Sheets in the switcher: [key used in ?sheet=, label, web app URL from that sheet's Apps Script deployment].
 // The first one is the default. The web app returns only the map's columns, so the sheet itself stays private.
@@ -1050,6 +1073,8 @@ async function signIn(message) {
   return new Promise(resolve => {
     gotToken = t => { status.textContent = 'Loading sheet…'; resolve(t); };
     status.textContent = '';
+    $('signin-title').textContent = document.title;
+    $('signin').querySelector('.privtext').textContent = PRIVACY;
     $('signin-msg').textContent = message;
     $('signin').hidden = false;
     google.accounts.id.renderButton($('gbtn'), { theme: isDark() ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
@@ -1076,7 +1101,9 @@ async function getData(message, first) {
   }
   if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
   const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
-  $('who').innerHTML = `<span id="age"></span>Signed in as ${esc(email)} · <button type="button" id="signout">Sign out</button> · <button type="button" id="theme"></button>`;
+  $('who').innerHTML = `<span id="age"></span>Signed in as ${esc(email)} · <button type="button" id="signout">Sign out</button> · <button type="button" id="theme"></button>` +
+    `<br>Confidential: internal use only.<details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>`;
+  document.querySelectorAll('.privtext').forEach(p => { p.textContent = PRIVACY; });
   $('who').hidden = false;
   // Theme button: Auto → Light → Dark. The label names the current setting.
   const THEMES = ['', 'light', 'dark'], NAMES = { '': 'Auto', light: 'Light', dark: 'Dark' };
@@ -1102,6 +1129,11 @@ function showAge(updated) {
 // answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
 const SAVED = `data_${sheet[0]}`;
 // Saved copies, passes and change marks for every sheet.
+const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
+  'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +
+  'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
+  'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
+  'Questions about your data: ask the map\'s owner.';
 const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)_/.test(k)).forEach(k => localStorage.removeItem(k));
 
 // "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
