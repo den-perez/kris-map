@@ -18,7 +18,7 @@ const enc = new TextEncoder();
 const NOW = "strftime('%Y-%m-%d %H:%M:%f', 'now')"; // to the millisecond, so two saves in one second still differ
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url), p = url.searchParams;
     const [, route, idText, extra] = url.pathname.split('/');
@@ -36,18 +36,28 @@ export default {
     if (!me) return reply({ error: 'not allowed', email }, 403);
 
     if (req.method === 'GET' && !idText) {
-      // The database writes the projects' JSON itself: parsing and re-encoding 4,000+ rows here took ~33 ms of
-      // Worker CPU, over the free plan's 10 ms. D1's own time doesn't count toward that limit.
-      const [{ results: [{ list }] }, { results: maps }] = await env.DB.batch([
-        env.DB.prepare(`SELECT json_group_array(json_object(${COLS.split(', ').map(c => `'${c}', ${c}`).join(', ')})) AS list
-          FROM (SELECT ${COLS} FROM projects WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id)`)
+      // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
+      // and passed through untouched: building it costs ~25 ms of Worker CPU, over the free plan's 10 ms.
+      // Every save sets updated_at (a delete too), so a save gives a new label and the next load rebuilds it.
+      // shortcut: an edit made straight in the database without setting updated_at shows up only after a day.
+      const [{ results: [ver] }, { results: maps }] = await env.DB.batch([
+        env.DB.prepare('SELECT count(*) AS n, max(updated_at) AS v FROM projects WHERE company_id = ? AND map_id = ?')
           .bind(me.company_id, me.map_id),
         env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id), // names for the switcher
       ]);
+      const key = new Request(`${url.origin}/cached/${me.company_id}/${me.map_id}/${ver.n}/${encodeURIComponent(ver.v)}`);
+      let list = await caches.default.match(key);
+      if (!list) {
+        const { list: json } = await env.DB.prepare(`SELECT json_group_array(json_object(${COLS.split(', ').map(c => `'${c}', ${c}`).join(', ')})) AS list
+          FROM (SELECT ${COLS} FROM projects WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id)`)
+          .bind(me.company_id, me.map_id).first();
+        list = new Response(json, { headers: { 'Cache-Control': 'max-age=86400' } });
+        ctx.waitUntil(caches.default.put(key, list.clone()));
+      }
       const out = { role: me.role, maps };
       // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
       if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
-      return reply(JSON.stringify(out).slice(0, -1) + ',"projects":' + list + '}');
+      return reply(new Blob([JSON.stringify(out).slice(0, -1) + ',"projects":', await list.blob(), '}']));
     }
     if (me.role === 'viewer') return reply({ error: 'read only' }, 403);
 
@@ -132,8 +142,8 @@ function clean(body) {
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
-// body: an object, or a string that is already JSON.
-const reply = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: {
+// body: an object, or a Blob that is already JSON.
+const reply = (body, status = 200) => new Response(body instanceof Blob ? body : JSON.stringify(body), { status, headers: {
   ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 // Below is copied from worker/index.js (that file is pasted into the dashboard on its own, so it can't import this).
