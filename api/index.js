@@ -36,15 +36,18 @@ export default {
     if (!me) return reply({ error: 'not allowed', email }, 403);
 
     if (req.method === 'GET' && !idText) {
-      const [{ results }, { results: maps }] = await env.DB.batch([
-        env.DB.prepare(`SELECT ${COLS} FROM projects
-          WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id`).bind(me.company_id, me.map_id),
+      // The database writes the projects' JSON itself: parsing and re-encoding 4,000+ rows here took ~33 ms of
+      // Worker CPU, over the free plan's 10 ms. D1's own time doesn't count toward that limit.
+      const [{ results: [{ list }] }, { results: maps }] = await env.DB.batch([
+        env.DB.prepare(`SELECT json_group_array(json_object(${COLS.split(', ').map(c => `'${c}', ${c}`).join(', ')})) AS list
+          FROM (SELECT ${COLS} FROM projects WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id)`)
+          .bind(me.company_id, me.map_id),
         env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id), // names for the switcher
       ]);
-      const out = { role: me.role, maps, projects: results };
+      const out = { role: me.role, maps };
       // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
       if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
-      return reply(out);
+      return reply(JSON.stringify(out).slice(0, -1) + ',"projects":' + list + '}');
     }
     if (me.role === 'viewer') return reply({ error: 'read only' }, 403);
 
@@ -129,7 +132,8 @@ function clean(body) {
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
-const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: {
+// body: an object, or a string that is already JSON.
+const reply = (body, status = 200) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: {
   ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 // Below is copied from worker/index.js (that file is pasted into the dashboard on its own, so it can't import this).
