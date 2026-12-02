@@ -59,6 +59,11 @@
   #all button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
   #all button:hover { text-decoration: underline; }
   #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  #addrow { padding: 4px 0 2px; }
+  #addbtn { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  #addbtn:hover { text-decoration: underline; }
+  #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (pointer: coarse) { #addbtn { font-size: 15px; padding: 8px 0; } }
   #count { color: #666; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee; font-variant-numeric: tabular-nums; }
   #list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
   #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
@@ -269,6 +274,7 @@
   html.dark #detail .star { color: #F2C94C; }
   html.dark #optbtn,
   html.dark #all button,
+  html.dark #addbtn,
   html.dark #who button,
   html.dark #count .place,
   html.dark #count .clear,
@@ -281,6 +287,7 @@
   html.dark #detail form .msg.err { color: #EF9A9A; }
   html.dark #optbtn:focus-visible,
   html.dark #all button:focus-visible,
+  html.dark #addbtn:focus-visible,
   html.dark #list button:focus-visible,
   html.dark #shut:focus-visible,
   html.dark .basemap:focus-visible,
@@ -439,6 +446,7 @@ darkQuery.addEventListener('change', applyTheme);
   </select></label>
   <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
   </div>
+  <div id="addrow" hidden><button type="button" id="addbtn">+ Add project</button></div>
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -777,8 +785,17 @@ function editForm(it) {
   };
   form.elements[0].focus({ preventScroll: true });
 }
+document.getElementById('addbtn').onclick = () => { // $ isn't defined yet at this point in the page
+  if (editing && !confirm('Discard the changes you were making?')) return;
+  if (!detail.hidden) closeDetail();
+  returnFocus = $('addbtn');
+  detail.hidden = false;
+  if (!narrow.matches) { if (panel.classList.contains('shut')) setShut(false); panel.inert = true; }
+  editForm({ r: Object.fromEntries(['Name', ...FIELDS].map(f => [f, ''])), key: null });
+  $('dname').textContent = 'Add project';
+};
 function stopEditing() {
-  if (!shownItem) return;
+  if (!shownItem) return closeDetail(); // cancelling Add project
   openDetail(shownItem, true);
   $('dname').focus({ preventScroll: true });
 }
@@ -825,15 +842,25 @@ async function change(body, it) {
       if (hit) { fields.lat = Number(hit.lat); fields.lng = Number(hit.lon); }
     } catch (e) { /* keep the old position */ }
   }
+  const isNew = !it.r.id;
+  if (isNew && !(fields.lat && fields.lng)) throw new Error(fields.address
+    ? "OpenStreetMap couldn't find that address. Check it, or add the city and state."
+    : 'Add an address, so the project can go on the map.');
   let out;
   try {
     const del = body.action === 'delete';
-    const res = await fetch(apiUrl('/' + it.r.id), { method: del ? 'DELETE' : 'PATCH',
+    const res = await fetch(apiUrl(isNew ? '' : '/' + it.r.id), { method: del ? 'DELETE' : isNew ? 'POST' : 'PATCH',
       headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: del ? undefined : JSON.stringify(fields) });
     out = await res.json();
   } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
   if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
   use(await getData('Please sign in again.'), true);
+  if (!isNew) return;
+  const made = items.find(x => x.key === it.key);
+  if (!made) return closeDetail();
+  const box = $('tiers').querySelector(`input[value="${made.layer}"]`); // so the new project shows even if its tier was off
+  if (box && !box.checked) { box.checked = true; render(); }
+  openDetail(made);
 }
 
 
@@ -1379,6 +1406,7 @@ function refreshShowMenu() {
 function show(reply, again) {
   const data = rowsOf(reply);
   canEdit = !!reply?.canEdit;
+  $('addrow').hidden = !canEdit;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
     status.textContent = 'The sheet returned no projects. Check its Master tab has an Address column.';

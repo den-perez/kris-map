@@ -68,18 +68,52 @@ async function change(body, it) {
       if (hit) { fields.lat = Number(hit.lat); fields.lng = Number(hit.lon); }
     } catch (e) { /* keep the old position */ }
   }
+  const isNew = !it.r.id;
+  if (isNew && !(fields.lat && fields.lng)) throw new Error(fields.address
+    ? "OpenStreetMap couldn't find that address. Check it, or add the city and state."
+    : 'Add an address, so the project can go on the map.');
   let out;
   try {
     const del = body.action === 'delete';
-    const res = await fetch(apiUrl('/' + it.r.id), { method: del ? 'DELETE' : 'PATCH',
+    const res = await fetch(apiUrl(isNew ? '' : '/' + it.r.id), { method: del ? 'DELETE' : isNew ? 'POST' : 'PATCH',
       headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: del ? undefined : JSON.stringify(fields) });
     out = await res.json();
   } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
   if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
   use(await getData('Please sign in again.'), true);
+  if (!isNew) return;
+  const made = items.find(x => x.key === it.key);
+  if (!made) return closeDetail();
+  const box = $('tiers').querySelector(`input[value="${made.layer}"]`); // so the new project shows even if its tier was off
+  if (box && !box.checked) { box.checked = true; render(); }
+  openDetail(made);
 }""")
 swap("flash('Saved to the sheet.')", "flash('Saved.')")
 swap("The row is moved to the sheet's Deleted tab.", "It can be restored from the database's change log.")
 
+# Add project (editors and admins): the Edit form, empty, under the filters. Saving POSTs it, then opens it.
+swap("  <div id=\"count\" aria-live=\"polite\"></div>",
+     "  <div id=\"addrow\" hidden><button type=\"button\" id=\"addbtn\">+ Add project</button></div>\n  <div id=\"count\" aria-live=\"polite\"></div>")
+swap("  #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }\n",
+     "  #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }\n"
+     "  #addrow { padding: 4px 0 2px; }\n"
+     "  #addbtn { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }\n"
+     "  #addbtn:hover { text-decoration: underline; }\n"
+     "  #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }\n"
+     "  @media (pointer: coarse) { #addbtn { font-size: 15px; padding: 8px 0; } }\n")
+swap("  html.dark #all button,\n", "  html.dark #all button,\n  html.dark #addbtn,\n")
+swap("  html.dark #all button:focus-visible,\n", "  html.dark #all button:focus-visible,\n  html.dark #addbtn:focus-visible,\n")
+swap("  canEdit = !!reply?.canEdit;\n", "  canEdit = !!reply?.canEdit;\n  $('addrow').hidden = !canEdit;\n")
+swap("function stopEditing() {\n  if (!shownItem) return;", """document.getElementById('addbtn').onclick = () => { // $ isn't defined yet at this point in the page
+  if (editing && !confirm('Discard the changes you were making?')) return;
+  if (!detail.hidden) closeDetail();
+  returnFocus = $('addbtn');
+  detail.hidden = false;
+  if (!narrow.matches) { if (panel.classList.contains('shut')) setShut(false); panel.inert = true; }
+  editForm({ r: Object.fromEntries(['Name', ...FIELDS].map(f => [f, ''])), key: null });
+  $('dname').textContent = 'Add project';
+};
+function stopEditing() {
+  if (!shownItem) return closeDetail(); // cancelling Add project""")
 open('test.html', 'w').write(s)
 print('test.html written')
