@@ -1,13 +1,21 @@
-# Test copy of the projects API at https://test-api.texdirt.com, on Kris's Cloudflare account, reading the projects-map D1 database.
-# Deploy: CLOUDFLARE_ACCOUNT_ID=<Kris's account id> npx wrangler deploy
-# Secret (once): CLOUDFLARE_ACCOUNT_ID=<…> npx wrangler secret put PASS_SECRET
-name = "projects-api-test"
+# Projects API on Kris's Cloudflare account. Deploy with CLOUDFLARE_ACCOUNT_ID=<Kris's account id> in front.
+#   Live: npx wrangler deploy              → https://api.texdirt.com, database projects-map (the map's real data)
+#   Test: npx wrangler deploy --env test   → https://test-api.texdirt.com, database projects-map-test (a copy)
+# Each has its own secret, set once: npx wrangler secret put PASS_SECRET [--env test]
+name = "projects-api"
 main = "index.js"
 compatibility_date = "2026-11-01"
 workers_dev = false
-routes = [{ pattern = "test-api.texdirt.com", custom_domain = true }]
+routes = [{ pattern = "api.texdirt.com", custom_domain = true }]
 
 [[d1_databases]]
 binding = "DB"
 database_name = "projects-map"
 database_id = "4963b12c-87a5-4013-80fd-67e7222d2daf"
+
+# Copy of projects-map taken 2026-12-02, so testing never touches the real data.
+[env.test]
+name = "projects-api-test"
+workers_dev = false
+routes = [{ pattern = "test-api.texdirt.com", custom_domain = true }]
+d1_databases = [{ binding = "DB", database_name = "projects-map-test", database_id = "b835654c-cd85-4508-99be-ba0395efb261" }]

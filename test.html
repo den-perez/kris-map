@@ -524,11 +524,6 @@ const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute o
 const PASS = 'pass';
 const passClaims = p => claims('.' + String(p).split('.')[0]);
 const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
-// Picks up a pass saved per map before there was one for all, so nobody has to sign in again.
-if (!passOk(localStorage.getItem(PASS))) {
-  const old = Object.keys(window.localStorage).filter(k => k.startsWith('test:pass_')).map(k => window.localStorage.getItem(k)).find(passOk);
-  if (old) localStorage.setItem(PASS, old);
-}
 // What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
 const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStorage.getItem(PASS)]
   : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
@@ -1359,7 +1354,7 @@ function showAge(updated) {
 
 // The last copy of this sheet's data stays on the device, so a signed-in visitor sees the map at once; the sheet's
 // answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
-const SAVED = `data_${sheet[0]}`;
+const SAVED = `data_db_${sheet[0]}`; // not data_: the sheets' copies have no ids and would mark every project Updated
 // Saved copies, passes and change marks for every sheet.
 const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
   'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +

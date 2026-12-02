@@ -59,6 +59,11 @@
   #all button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
   #all button:hover { text-decoration: underline; }
   #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  #addrow { padding: 4px 0 2px; }
+  #addbtn { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  #addbtn:hover { text-decoration: underline; }
+  #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (pointer: coarse) { #addbtn { font-size: 15px; padding: 8px 0; } }
   #count { color: #666; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee; font-variant-numeric: tabular-nums; }
   #list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
   #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
@@ -269,6 +274,7 @@
   html.dark #detail .star { color: #F2C94C; }
   html.dark #optbtn,
   html.dark #all button,
+  html.dark #addbtn,
   html.dark #who button,
   html.dark #count .place,
   html.dark #count .clear,
@@ -281,6 +287,7 @@
   html.dark #detail form .msg.err { color: #EF9A9A; }
   html.dark #optbtn:focus-visible,
   html.dark #all button:focus-visible,
+  html.dark #addbtn:focus-visible,
   html.dark #list button:focus-visible,
   html.dark #shut:focus-visible,
   html.dark .basemap:focus-visible,
@@ -436,6 +443,7 @@ darkQuery.addEventListener('change', applyTheme);
   </select></label>
   <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
   </div>
+  <div id="addrow" hidden><button type="button" id="addbtn">+ Add project</button></div>
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -493,11 +501,11 @@ darkQuery.addEventListener('change', applyTheme);
 // The first one is the default. The web app returns only the map's columns, so the sheet itself stays private.
 const SHEETS = [
   ['us',     'US',           'https://script.google.com/macros/s/AKfycbyc57-QEMwJ9cscKLCPwFnmPCPgdHCQhS9iZVeOhf0JwP20LRpxQQiBcS3XTiS0-V55/exec'],
-  ['austin', 'Austin Metro', 'https://script.google.com/macros/s/AKfycbzihscU42IeniteZQ1geqzj5nP9cCS_qWC8AdgcdqgtVoqDOUKQtumwkUWkzqt88GW_/exec'],
+  ['texas', 'Texas', 'https://script.google.com/macros/s/AKfycbzihscU42IeniteZQ1geqzj5nP9cCS_qWC8AdgcdqgtVoqDOUKQtumwkUWkzqt88GW_/exec'],
 ];
 
 const params = new URLSearchParams(location.search);
-const sheet = SHEETS.find(s => s[0] === params.get('sheet')) || SHEETS[0];
+const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
 // ?src= points the map at a local test file, honored only on this computer: on the live site it would let a
 // crafted link send the visitor's sign-in token to someone else's server.
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -510,7 +518,7 @@ const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g,
 const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
 // After a Google sign-in the sheet's script hands out its own 7-day pass, renewed daily, so visitors stay signed in.
 // Each sheet makes its own. A pass is "<base64 {e: email, x: expiry}>.<signature>"; only the script can check the signature.
-const PASS = `pass_${sheet[0]}`;
+const PASS = 'pass';
 const passClaims = p => claims('.' + String(p).split('.')[0]);
 const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
 // What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
@@ -518,7 +526,35 @@ const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStor
   : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
 const dataUrl = ([key, value]) => { const u = new URL(src, location.href); u.searchParams.set(key, value); return u; };
 // The web app takes a few seconds to answer, so a signed-in visitor's request starts now, while the map scripts load.
-const early = credential() && fetch(dataUrl(credential()));
+// ?api= points at a local copy of the API (npx wrangler dev in api/), honored only on this computer.
+const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'demo';
+const apiUrl = (path = '') => `${API}/projects${path}?company=${COMPANY}&map=${sheet[0]}`;
+const apiGet = ([, value]) => fetch(apiUrl(), { headers: { Authorization: 'Bearer ' + value } });
+const early = credential() && apiGet(credential());
+// API column → the sheet column name the page shows.
+const API_COLS = { name: 'Name', record_type: 'Record Type', category: 'Category', tier: 'Tier / Priority', status: 'Status',
+  zone: 'Zone', address: 'Address', start_date: 'Start Date', end_date: 'End Date', general_contractor: 'General Contractor',
+  value_usd: 'Project Value', notes: 'Notes', lat: 'Lat', lng: 'Lng' };
+// Whole dollars → the sheets' style: 165000000000 → "165B", 999300000 → "999.3M", 500000 → "0.5M", 253 → "253".
+const apiMoney = n => n == null ? '' : n >= 1e9 ? +(n / 1e9).toPrecision(12) + 'B' : n >= 1e4 ? +(n / 1e6).toPrecision(12) + 'M' : String(n);
+// Map names come from the database's maps table, so renaming one there renames it here. Kept on this device so the
+// next visit starts with them; each load refreshes them. Maps the database has that aren't in SHEETS are left out.
+const apiNames = names => { for (const s of SHEETS) if (names[s[0]]) s[1] = names[s[0]]; };
+try { apiNames(JSON.parse(localStorage.getItem('mapNames')) || {}); } catch (e) { /* none saved yet */ }
+function apiMaps(maps) {
+  const names = Object.fromEntries(maps.map(m => [m.key, m.name]));
+  localStorage.setItem('mapNames', JSON.stringify(names));
+  if (SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
+  apiNames(names); // the switcher, title and phone button were drawn with the old names
+  $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+  document.title = `${sheet[1]} Projects Map`;
+  labelToggle(panel.classList.contains('open'));
+}
+const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', rows: d.projects.map(p => {
+  const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
+  for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
+  return r;
+}) });
 </script>
 <script id="gsi" src="https://accounts.google.com/gsi/client" async onerror="this.failed = true"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
@@ -755,13 +791,22 @@ function editForm(it) {
     form.querySelector('.msg').classList.remove('err');
     const oldKey = it.key;
     it.key = keyOf({ ...it.r, ...values }); // so the reloaded rows find this project again, even renamed
-    try { await change({ action: 'edit', values }, it); flash('Saved to the sheet.'); $('dname')?.focus({ preventScroll: true }); }
+    try { await change({ action: 'edit', values }, it); flash('Saved.'); $('dname')?.focus({ preventScroll: true }); }
     catch (err) { it.key = oldKey; form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; form.querySelector('.msg').classList.add('err'); }
   };
   form.elements[0].focus({ preventScroll: true });
 }
+document.getElementById('addbtn').onclick = () => { // $ isn't defined yet at this point in the page
+  if (editing && !confirm('Discard the changes you were making?')) return;
+  if (!detail.hidden) closeDetail();
+  returnFocus = $('addbtn');
+  detail.hidden = false;
+  if (!narrow.matches) { if (panel.classList.contains('shut')) setShut(false); panel.inert = true; }
+  editForm({ r: Object.fromEntries(['Name', ...FIELDS].map(f => [f, ''])), key: null });
+  $('dname').textContent = 'Add project';
+};
 function stopEditing() {
-  if (!shownItem) return;
+  if (!shownItem) return closeDetail(); // cancelling Add project
   openDetail(shownItem, true);
   $('dname').focus({ preventScroll: true });
 }
@@ -789,9 +834,45 @@ async function post(body) {
   if (out.error) throw new Error(CHANGE_ERRORS[out.error] || `Couldn't save (${out.error}).`);
   return out;
 }
+const API_ERRORS = { 'signin': CHANGE_ERRORS.signin, 'read only': CHANGE_ERRORS['not an editor'],
+  'not found': 'This project was deleted since the map loaded. Reload the page.',
+  'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.", 'name required': 'A project needs a name.' };
 async function change(body, it) {
-  const out = await post({ ...body, match: { name: it.r['Name'] || '', address: it.r['Address'] || '' } });
-  use(out.rows ? out : await getData('Please sign in again.'), true); // the web app sends the fresh rows back
+  const cred = credential();
+  if (!cred) throw new Error(CHANGE_ERRORS.signin);
+  const fields = {}, back = Object.fromEntries(Object.entries(API_COLS).map(([k, f]) => [f, k]));
+  for (const [f, v] of Object.entries(body.values || {})) {
+    if (f !== 'Project Value') { fields[back[f]] = v; continue; }
+    const m = /^(\d+(?:\.\d+)?)([KMB]?)$/i.exec(v.replace(/[$,\s]/g, '')); // "64M", "1.2B", "$64,000,000"
+    if (v.trim() && !m) throw new Error('Project Value must be an amount like 64M, 1.2B or 64,000,000.');
+    fields.value_usd = m ? Math.round(m[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2].toUpperCase()] || 1)) : null;
+  }
+  if (fields.address) { // a new address moves the pin, when OpenStreetMap can place it
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(fields.address)}`);
+      const [hit] = await res.json();
+      if (hit) { fields.lat = Number(hit.lat); fields.lng = Number(hit.lon); }
+    } catch (e) { /* keep the old position */ }
+  }
+  const isNew = !it.r.id;
+  if (isNew && !(fields.lat && fields.lng)) throw new Error(fields.address
+    ? "OpenStreetMap couldn't find that address. Check it, or add the city and state."
+    : 'Add an address, so the project can go on the map.');
+  let out;
+  try {
+    const del = body.action === 'delete';
+    const res = await fetch(apiUrl(isNew ? '' : '/' + it.r.id), { method: del ? 'DELETE' : isNew ? 'POST' : 'PATCH',
+      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(del ? {} : fields), updated_at: it.r.updated_at }) });
+    out = await res.json();
+  } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
+  if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+  use(await getData('Please sign in again.'), true);
+  if (!isNew) return;
+  const made = items.find(x => x.key === it.key);
+  if (!made) return closeDetail();
+  const box = $('tiers').querySelector(`input[value="${made.layer}"]`); // so the new project shows even if its tier was off
+  if (box && !box.checked) { box.checked = true; render(); }
+  openDetail(made);
 }
 
 
@@ -974,7 +1055,7 @@ detail.onclick = async e => {
   else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
   else if (b.matches('.edit')) editForm(it);
   else if (b.matches('.del')) {
-    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nThe row is moved to the sheet's Deleted tab.`)) return;
+    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nIt can be restored from the database's change log.`)) return;
     b.disabled = true;
     try { await change({ action: 'delete' }, it); flash('Deleted.'); }
     catch (err) { b.disabled = false; alert(err.message); }
@@ -1228,10 +1309,9 @@ async function signIn(message) {
 
 async function getData(message, first) {
   let req = first && early; // the request already started at the top of the page
-  if (!req) req = fetch(dataUrl(credential() || ['token', await signIn(message)]));
+  if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
   const res = await req;
-  if (!res.ok) throw new Error(res.status);
-  const data = await res.json();
+  const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
   if (data?.error) {
     localStorage.removeItem(TOKEN);
     forgetSaved();
@@ -1259,7 +1339,7 @@ async function getData(message, first) {
   showTheme();
   $('adminbtn').onclick = openAdmin;
   $('signout').onclick = () => { localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
-  return data;
+  return apiReply(data);
 }
 
 // "Data as of 3 min ago": the web app caches the sheet for up to 10 minutes, so say how old this copy is.
@@ -1271,14 +1351,14 @@ function showAge(updated) {
 
 // The last copy of this sheet's data stays on the device, so a signed-in visitor sees the map at once; the sheet's
 // answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
-const SAVED = `data_${sheet[0]}`;
+const SAVED = `data_db_${sheet[0]}`; // not data_: the sheets' copies have no ids and would mark every project Updated
 // Saved copies, passes and change marks for every sheet.
 const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
   'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +
   'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
   'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
   'Questions about your data: ask the map\'s owner.';
-const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)_/.test(k)).forEach(k => localStorage.removeItem(k));
+const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)(_|$)/.test(k)).forEach(k => localStorage.removeItem(k));
 
 // "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
 // A project that wasn't there is new; one whose columns changed is updated. Marks last 30 days on this device.
@@ -1338,6 +1418,7 @@ function refreshShowMenu() {
 function show(reply, again) {
   const data = rowsOf(reply);
   canEdit = !!reply?.canEdit;
+  $('addrow').hidden = !canEdit;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
     status.textContent = 'The sheet returned no projects. Check its Master tab has an Address column.';
