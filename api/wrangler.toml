@@ -1,0 +1,13 @@
+# Test copy of the projects API at https://test-api.texdirt.com, on Kris's Cloudflare account, reading the projects-map D1 database.
+# Deploy: CLOUDFLARE_ACCOUNT_ID=<Kris's account id> npx wrangler deploy
+# Secret (once): CLOUDFLARE_ACCOUNT_ID=<…> npx wrangler secret put PASS_SECRET
+name = "projects-api-test"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "test-api.texdirt.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "projects-map"
+database_id = "4963b12c-87a5-4013-80fd-67e7222d2daf"

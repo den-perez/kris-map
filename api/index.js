@@ -1,0 +1,157 @@
+// Projects API on Cloudflare D1 (test copy; the live map still uses worker/ + the sheets).
+// Every request: Authorization: Bearer <pass or Google sign-in token>, plus ?company=<slug>&map=<key>.
+//   GET    /projects        → {role, projects:[…], pass?}      any member (viewer, editor, admin)
+//   POST   /projects        body {name, …fields}  → {project}   editor or admin
+//   PATCH  /projects/<id>   body {…fields}        → {project}   editor or admin
+//   DELETE /projects/<id>                         → {ok:true}   editor or admin (soft delete: sets deleted_at)
+// Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
+const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
+const PASS_DAYS = 7;
+const KEY = /^[a-z0-9-]{1,32}$/;
+const TEXT = ['name', 'record_type', 'category', 'tier', 'status', 'zone', 'address', 'start_date', 'end_date',
+  'general_contractor', 'notes'];
+const FIELDS = [...TEXT, 'value_usd', 'lat', 'lng'];
+const COLS = 'id, ' + FIELDS.join(', ') + ', updated_at';
+const enc = new TextEncoder();
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    const url = new URL(req.url), p = url.searchParams;
+    const [, route, idText, extra] = url.pathname.split('/');
+    if (route !== 'projects' || extra !== undefined) return reply({ error: 'not found' }, 404);
+    if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
+
+    const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+    const pass = cred.split('.').length === 2 ? await readPass(cred, env) : null;
+    const email = pass ? pass.e : await verifiedEmail(cred);
+    if (!email) return reply({ error: 'signin' }, 401);
+    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id
+      FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
+      JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?`)
+      .bind(email, p.get('company'), p.get('map')).first();
+    if (!me) return reply({ error: 'not allowed', email }, 403);
+
+    if (req.method === 'GET' && !idText) {
+      const { results } = await env.DB.prepare(`SELECT ${COLS} FROM projects
+        WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id`).bind(me.company_id, me.map_id).all();
+      const out = { role: me.role, projects: results };
+      // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
+      if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
+      return reply(out);
+    }
+    if (me.role === 'viewer') return reply({ error: 'read only' }, 403);
+
+    let body = {};
+    if (req.method !== 'DELETE') {
+      try { body = await req.json(); } catch (e) { /* checked below */ }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'bad body' }, 400);
+    }
+    const fields = clean(body);
+    if (typeof fields === 'string') return reply({ error: fields }, 400);
+    // idSql is '?' (with the id in idArgs) or last_insert_rowid() right after an insert in the same batch.
+    const log = (idSql, idArgs, action, changes) => env.DB.prepare(`INSERT INTO project_changes
+      (project_id, company_id, user_id, action, changes) VALUES (${idSql}, ?, ?, ?, ?)`)
+      .bind(...idArgs, me.company_id, me.user_id, action, changes && JSON.stringify(changes));
+
+    if (req.method === 'POST' && !idText) {
+      if (!fields.name) return reply({ error: 'name required' }, 400);
+      const names = Object.keys(fields);
+      const [ins] = await env.DB.batch([
+        env.DB.prepare(`INSERT INTO projects (company_id, map_id, updated_by, ${names.join(', ')})
+          VALUES (?, ?, ?, ${names.map(() => '?').join(', ')}) RETURNING ${COLS}`)
+          .bind(me.company_id, me.map_id, me.user_id, ...Object.values(fields)),
+        log('last_insert_rowid()', [], 'create', fields),
+      ]);
+      return reply({ project: ins.results[0] }, 201);
+    }
+
+    if (!/^\d{1,15}$/.test(idText || '')) return reply({ error: 'not found' }, 404);
+    const id = Number(idText);
+    const old = await env.DB.prepare(`SELECT ${COLS} FROM projects
+      WHERE id = ? AND company_id = ? AND map_id = ? AND deleted_at IS NULL`).bind(id, me.company_id, me.map_id).first();
+    if (!old) return reply({ error: 'not found' }, 404);
+
+    if (req.method === 'DELETE') {
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE projects SET deleted_at = datetime('now'), deleted_by = ? WHERE id = ?`).bind(me.user_id, id),
+        log('?', [id], 'delete', null),
+      ]);
+      return reply({ ok: true });
+    }
+    if (req.method === 'PATCH') {
+      if (fields.name === null) return reply({ error: 'name required' }, 400);
+      const diff = {};
+      for (const k in fields) if (fields[k] !== old[k]) diff[k] = [old[k], fields[k]];
+      const names = Object.keys(diff);
+      if (!names.length) return reply({ project: old });
+      const [upd] = await env.DB.batch([
+        env.DB.prepare(`UPDATE projects SET ${names.map(k => k + ' = ?').join(', ')}, updated_at = datetime('now'),
+          updated_by = ? WHERE id = ? RETURNING ${COLS}`).bind(...names.map(k => diff[k][1]), me.user_id, id),
+        log('?', [id], 'update', diff),
+      ]);
+      return reply({ project: upd.results[0] });
+    }
+    return reply({ error: 'bad request' }, 405);
+  },
+};
+
+// Keeps only known fields, checked: text ≤ 2000 chars (blank → null), value_usd a whole number, lat/lng on the globe.
+// Returns the cleaned fields, or an error message string.
+function clean(body) {
+  const out = {};
+  for (const k of FIELDS) {
+    if (!(k in body)) continue;
+    let v = body[k];
+    if (v === '' || v === null) v = null;
+    else if (TEXT.includes(k)) {
+      if (typeof v !== 'string' || v.length > 2000) return 'bad ' + k;
+      v = v.trim() || null;
+    } else if (typeof v !== 'number' || !Number.isFinite(v) ||
+      (k === 'value_usd' && !Number.isSafeInteger(v)) || (k === 'lat' && Math.abs(v) > 90) || (k === 'lng' && Math.abs(v) > 180)) {
+      return 'bad ' + k;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
+const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: {
+  ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+// Below is copied from worker/index.js (that file is pasted into the dashboard on its own, so it can't import this).
+// shortcut: two copies of the sign-in code, merge them when the sheet Worker is retired.
+async function verifiedEmail(token) {
+  if (!token || token.split('.').length !== 3) return ''; // not a Google sign-in token: don't ask Google
+  const res = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token));
+  if (!res.ok) return '';
+  const t = await res.json();
+  const ok = t.aud === CLIENT_ID && String(t.email_verified) === 'true' &&
+    ['accounts.google.com', 'https://accounts.google.com'].includes(t.iss) && Number(t.exp) * 1000 > Date.now();
+  return ok ? String(t.email).trim().toLowerCase() : '';
+}
+const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_');
+const unpad = s => s.replace(/=+$/, '');
+function same(a, b) {
+  const x = enc.encode(a), y = enc.encode(b);
+  return x.length === y.length && crypto.subtle.timingSafeEqual(x, y);
+}
+async function sign(body, env) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(env.PASS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
+}
+async function makePass(email, env) {
+  const body = b64(enc.encode(JSON.stringify({ e: email, x: Math.floor(Date.now() / 1000) + PASS_DAYS * 86400 })));
+  return body + '.' + await sign(body, env);
+}
+async function readPass(pass, env) {
+  const [body, sig] = String(pass).split('.');
+  if (!body || !sig || !env.PASS_SECRET || !same(unpad(sig), unpad(await sign(body, env)))) return null;
+  try {
+    const bytes = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
+    const c = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof c.e === 'string' && c.x * 1000 > Date.now() ? c : null;
+  } catch (e) { return null; }
+}

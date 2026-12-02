@@ -18,9 +18,10 @@ const STATIC_HOSTS = ['unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
-  if (req.mode === 'navigate' && url.origin === location.origin) e.respondWith(page(req));
+  // Only the map itself (not test.html or other pages here) becomes the saved offline page.
+  if (req.mode === 'navigate' && url.origin === location.origin && url.pathname === new URL('./', location).pathname) e.respondWith(page(req));
   else if (TILE_HOSTS.includes(url.hostname)) e.respondWith(cacheFirst(e, TILES, true));
-  else if (STATIC_HOSTS.includes(url.hostname) || (url.origin === location.origin && !url.search)) e.respondWith(cacheFirst(e, APP));
+  else if (STATIC_HOSTS.includes(url.hostname) || (url.origin === location.origin && !url.search && req.mode !== 'navigate')) e.respondWith(cacheFirst(e, APP));
   // Anything else (the sheet's web app, Google sign-in) goes straight to the network as usual.
 });
 
