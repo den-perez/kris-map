@@ -2,8 +2,10 @@
 // Every request: Authorization: Bearer <pass or Google sign-in token>, plus ?company=<slug>&map=<key>.
 //   GET    /projects        → {role, maps:[{key,name}], projects:[…], pass?}   any member (viewer, editor, admin)
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
-//   PATCH  /projects/<id>   body {…fields}        → {project}   editor or admin
-//   DELETE /projects/<id>                         → {ok:true}   editor or admin (soft delete: sets deleted_at)
+//   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
+//   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
+// updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
+// {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
 // Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
@@ -13,6 +15,7 @@ const TEXT = ['name', 'record_type', 'category', 'tier', 'status', 'zone', 'addr
 const FIELDS = [...TEXT, 'value_usd', 'lat', 'lng'];
 const COLS = 'id, ' + FIELDS.join(', ') + ', updated_at';
 const enc = new TextEncoder();
+const NOW = "strftime('%Y-%m-%d %H:%M:%f', 'now')"; // to the millisecond, so two saves in one second still differ
 
 export default {
   async fetch(req, env) {
@@ -46,15 +49,15 @@ export default {
     if (me.role === 'viewer') return reply({ error: 'read only' }, 403);
 
     let body = {};
-    if (req.method !== 'DELETE') {
-      try { body = await req.json(); } catch (e) { /* checked below */ }
-      if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'bad body' }, 400);
-    }
+    const text = await req.text();
+    if (text) try { body = JSON.parse(text); } catch (e) { body = null; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'bad body' }, 400);
     const fields = clean(body);
     if (typeof fields === 'string') return reply({ error: fields }, 400);
     // idSql is '?' (with the id in idArgs) or last_insert_rowid() right after an insert in the same batch.
+    // Logged only if the statement before it changed a row (a save refused as 'changed' leaves no entry).
     const log = (idSql, idArgs, action, changes) => env.DB.prepare(`INSERT INTO project_changes
-      (project_id, company_id, user_id, action, changes) VALUES (${idSql}, ?, ?, ?, ?)`)
+      (project_id, company_id, user_id, action, changes) SELECT ${idSql}, ?, ?, ?, ? WHERE changes() > 0`)
       .bind(...idArgs, me.company_id, me.user_id, action, changes && JSON.stringify(changes));
 
     if (req.method === 'POST' && !idText) {
@@ -74,13 +77,17 @@ export default {
     const old = await env.DB.prepare(`SELECT ${COLS} FROM projects
       WHERE id = ? AND company_id = ? AND map_id = ? AND deleted_at IS NULL`).bind(id, me.company_id, me.map_id).first();
     if (!old) return reply({ error: 'not found' }, 404);
+    if (typeof body.updated_at !== 'string') return reply({ error: 'updated_at required' }, 400);
+    const changed = () => reply({ error: 'changed', project: old }, 409);
+    if (old.updated_at !== body.updated_at) return changed();
 
     if (req.method === 'DELETE') {
-      await env.DB.batch([
-        env.DB.prepare(`UPDATE projects SET deleted_at = datetime('now'), deleted_by = ? WHERE id = ?`).bind(me.user_id, id),
+      const [del] = await env.DB.batch([
+        env.DB.prepare(`UPDATE projects SET deleted_at = ${NOW}, updated_at = ${NOW}, deleted_by = ?
+          WHERE id = ? AND updated_at = ?`).bind(me.user_id, id, body.updated_at),
         log('?', [id], 'delete', null),
       ]);
-      return reply({ ok: true });
+      return del.meta.changes ? reply({ ok: true }) : changed(); // saved by someone else in the last instant
     }
     if (req.method === 'PATCH') {
       if (fields.name === null) return reply({ error: 'name required' }, 400);
@@ -89,11 +96,12 @@ export default {
       const names = Object.keys(diff);
       if (!names.length) return reply({ project: old });
       const [upd] = await env.DB.batch([
-        env.DB.prepare(`UPDATE projects SET ${names.map(k => k + ' = ?').join(', ')}, updated_at = datetime('now'),
-          updated_by = ? WHERE id = ? RETURNING ${COLS}`).bind(...names.map(k => diff[k][1]), me.user_id, id),
+        env.DB.prepare(`UPDATE projects SET ${names.map(k => k + ' = ?').join(', ')}, updated_at = ${NOW},
+          updated_by = ? WHERE id = ? AND updated_at = ? RETURNING ${COLS}`)
+          .bind(...names.map(k => diff[k][1]), me.user_id, id, body.updated_at),
         log('?', [id], 'update', diff),
       ]);
-      return reply({ project: upd.results[0] });
+      return upd.results.length ? reply({ project: upd.results[0] }) : changed();
     }
     return reply({ error: 'bad request' }, 405);
   },

@@ -62,7 +62,7 @@ function apiMaps(maps) {
   labelToggle(panel.classList.contains('open'));
 }
 const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', rows: d.projects.map(p => {
-  const r = { id: p.id };
+  const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
   return r;
 }) });""")
@@ -77,7 +77,8 @@ swap("""async function change(body, it) {
   const out = await post({ ...body, match: { name: it.r['Name'] || '', address: it.r['Address'] || '' } });
   use(out.rows ? out : await getData('Please sign in again.'), true); // the web app sends the fresh rows back
 }""", """const API_ERRORS = { 'signin': CHANGE_ERRORS.signin, 'read only': CHANGE_ERRORS['not an editor'],
-  'not found': 'This project was deleted since the map loaded. Reload the page.', 'name required': 'A project needs a name.' };
+  'not found': 'This project was deleted since the map loaded. Reload the page.',
+  'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.", 'name required': 'A project needs a name.' };
 async function change(body, it) {
   const cred = credential();
   if (!cred) throw new Error(CHANGE_ERRORS.signin);
@@ -103,7 +104,7 @@ async function change(body, it) {
   try {
     const del = body.action === 'delete';
     const res = await fetch(apiUrl(isNew ? '' : '/' + it.r.id), { method: del ? 'DELETE' : isNew ? 'POST' : 'PATCH',
-      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: del ? undefined : JSON.stringify(fields) });
+      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(del ? {} : fields), updated_at: it.r.updated_at }) });
     out = await res.json();
   } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
   if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);

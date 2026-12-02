@@ -19,7 +19,7 @@ pass() { node -e 'const c=require("crypto"),b=s=>Buffer.from(s).toString("base64
   console.log(body+"."+c.createHmac("sha256","localtest").update(body).digest("base64url"))' "$1"; }
 ED="Authorization: Bearer $(pass ed@x.com)"; VI="Authorization: Bearer $(pass vi@x.com)"
 fail=0
-check() { case "$2" in *"$3"*) echo "ok   $1";; *) echo "FAIL $1: $2"; fail=1;; esac; }
+check() { [ $# -eq 3 ] || { echo "FAIL $1: check got $# arguments"; fail=1; return; }; case "$2" in *"$3"*) echo "ok   $1";; *) echo "FAIL $1: $2"; fail=1;; esac; }
 check "no sign-in"        "$(curl -s "$U")" '"error":"signin"'
 check "forged pass"       "$(curl -s -H 'Authorization: Bearer e30.abc' "$U")" '"error":"signin"'
 check "not a member"      "$(curl -s -H "Authorization: Bearer $(pass no@x.com)" "$U")" '"not allowed"'
@@ -28,12 +28,21 @@ check "create needs name" "$(curl -s -H "$ED" -X POST -d '{"status":"x"}' "$U")"
 check "bad lat"           "$(curl -s -H "$ED" -X POST -d '{"name":"a","lat":99}' "$U")" 'bad lat'
 check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer","maps":[{"key":"us","name":"US"},{"key":"austin","name":"Austin"}]'
 check "viewer can't edit" "$(curl -s -H "$VI" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/2?company=demo&map=us")" 'read only'
-check "update"            "$(curl -s -H "$ED" -X PATCH -d '{"status":"Active"}' "localhost:$PORT/projects/2?company=demo&map=us")" '"status":"Active"'
-check "other map's row"   "$(curl -s -H "$ED" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/1?company=demo&map=us")" 'not found'
-check "delete"            "$(curl -s -H "$ED" -X DELETE "localhost:$PORT/projects/2?company=demo&map=us")" '"ok":true'
+P2="localhost:$PORT/projects/2?company=demo&map=us"
+v() { curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).projects.find(p=>p.id===2).updated_at))'; }
+V1=$(v)
+# Bodies are built with printf: a {…,…} written inline inside $( ) gets brace-expanded by the shell.
+body() { printf '{"status":"%s","updated_at":"%s"}' "$1" "$2"; }
+check "update needs version" "$(curl -s -H "$ED" -X PATCH -d '{"status":"x"}' "$P2")" 'updated_at required'
+check "update"            "$(curl -s -H "$ED" -X PATCH -d "$(body Active "$V1")" "$P2")" '"status":"Active"'
+check "stale update"      "$(curl -s -H "$ED" -X PATCH -d "$(body Lost "$V1")" "$P2")" '"error":"changed","project":{"id":2'
+check "stale kept theirs" "$(curl -s -H "$ED" "$U")" '"status":"Active"'
+check "other map's row"   "$(curl -s -H "$ED" -X PATCH -d "$(body x x)" "localhost:$PORT/projects/1?company=demo&map=us")" 'not found'
+check "stale delete"      "$(curl -s -H "$ED" -X DELETE -d "$(printf '{"updated_at":"%s"}' "$V1")" "$P2")" '"error":"changed"'
+check "delete"            "$(curl -s -H "$ED" -X DELETE -d "$(printf '{"updated_at":"%s"}' "$(v)")" "$P2")" '"ok":true'
 check "deleted is hidden" "$(curl -s -H "$ED" "$U")" '"projects":[]'
 check "change log"        "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --json --command \
   "SELECT group_concat(action) AS a, max(changes) AS c FROM project_changes WHERE project_id = 2" 2>/dev/null)" \
-  '"a": "create,update,delete"'
+  '"a": "create,update,delete"' # a refused save leaves no entry
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 exit $fail
