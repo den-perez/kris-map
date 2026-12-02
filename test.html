@@ -538,7 +538,8 @@ const early = credential() && apiGet(credential());
 const API_COLS = { name: 'Name', record_type: 'Record Type', category: 'Category', tier: 'Tier / Priority', status: 'Status',
   zone: 'Zone', address: 'Address', start_date: 'Start Date', end_date: 'End Date', general_contractor: 'General Contractor',
   value_usd: 'Project Value', notes: 'Notes', lat: 'Lat', lng: 'Lng' };
-const apiMoney = n => n == null ? '' : '$' + n.toLocaleString('en-US');
+// Whole dollars → the sheets' style: 165000000000 → "165B", 999300000 → "999.3M", 500000 → "0.5M", 253 → "253".
+const apiMoney = n => n == null ? '' : n >= 1e9 ? +(n / 1e9).toPrecision(12) + 'B' : n >= 1e4 ? +(n / 1e6).toPrecision(12) + 'M' : String(n);
 const apiReply = d => ({ updated: Date.now(), canEdit: d.role !== 'viewer', rows: d.projects.map(p => {
   const r = { id: p.id };
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
@@ -831,9 +832,9 @@ async function change(body, it) {
   const fields = {}, back = Object.fromEntries(Object.entries(API_COLS).map(([k, f]) => [f, k]));
   for (const [f, v] of Object.entries(body.values || {})) {
     if (f !== 'Project Value') { fields[back[f]] = v; continue; }
-    const n = v.replace(/[$,\s]/g, '');
-    if (n && !/^\d+$/.test(n)) throw new Error('Project Value must be a whole dollar amount, like $64,000,000.');
-    fields.value_usd = n ? Number(n) : null;
+    const m = /^(\d+(?:\.\d+)?)([KMB]?)$/i.exec(v.replace(/[$,\s]/g, '')); // "64M", "1.2B", "$64,000,000"
+    if (v.trim() && !m) throw new Error('Project Value must be an amount like 64M, 1.2B or 64,000,000.');
+    fields.value_usd = m ? Math.round(m[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2].toUpperCase()] || 1)) : null;
   }
   if (fields.address) { // a new address moves the pin, when OpenStreetMap can place it
     try {
