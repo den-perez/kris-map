@@ -20,6 +20,7 @@ swap("const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pa
 # Not registering the offline helper: it would cache this page as the live map's offline copy.
 swap("if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});\n", '')
 swap("'https://api.texdirt.com'", "'https://test-api.texdirt.com'")
+swap('href="https://api.texdirt.com"', 'href="https://test-api.texdirt.com"')
 assert 'api.texdirt.com' not in s.replace('test-api.texdirt.com', ''), 'test page still points at the live API'
 open('test.html', 'w').write(s)
 print('test.html written')

@@ -13,8 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://salesmap.odphiduck.workers.dev" crossorigin>
-<link rel="preconnect" href="https://script.google.com" crossorigin>
-<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://api.texdirt.com" crossorigin>
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <meta name="theme-color" content="#0288D1">
@@ -373,19 +372,18 @@
   html.dark #detail .x { color: #A7B0B7; }
   html.dark #detail .more { color: #5CC2F5; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* Admin page (sheet editors): people on the left, the sheet itself on the right; stacked on phones. */
+  /* Admin page (admins only): who can open the maps, and as what. */
   #admin { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     border: 0; box-sizing: border-box; background: #fff; color: inherit; }
   #admin[open] { display: flex; flex-direction: column; }
   #admin .atop { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #ddd; }
   #admin h2 { margin: 0; font-size: 18px; }
-  #admin .abody { flex: 1; min-height: 0; display: flex; }
-  #admin .people { width: 340px; min-width: 0; flex: none; box-sizing: border-box; margin: 0; padding: 12px 16px; border: 0; border-right: 1px solid #ddd; overflow-y: auto; }
+  #admin .abody { flex: 1; min-height: 0; overflow-y: auto; }
+  #admin .people { max-width: 560px; min-width: 0; box-sizing: border-box; margin: 0 auto; padding: 12px 16px; border: 0; }
   #admin h3 { margin: 0 0 8px; font-size: 14px; }
   #admin .add label { display: block; margin-bottom: 8px; color: #666; font-size: 12px; }
   #admin .add input[type=email] { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
-  #admin .add .chk, #admin .users label, #admin .mode .chk { display: flex; align-items: center; gap: 6px; }
-  #admin .mode { display: grid; gap: 4px; margin-bottom: 16px; }
+  #admin select { display: block; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 5px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #admin .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
   #admin fieldset:disabled .save { opacity: .6; cursor: default; }
   #admin .msg { min-height: 1.4em; margin: 8px 0 0; color: #666; }
@@ -393,27 +391,20 @@
   #admin .users { list-style: none; padding: 0; margin: 4px 0 12px; }
   #admin .users li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
   #admin .users .em { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  #admin .users label { color: #666; font-size: 12px; }
-  #admin .close, #admin .users button, #admin .open { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
+  #admin .users select { margin: 0; }
+  #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   #admin .users button { color: #C62828; }
   #admin .close { font-weight: 600; }
   #admin .hint { color: #666; font-size: 12px; margin: 0; }
-  #admin .sheetbox { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  #admin iframe { flex: 1; width: 100%; border: 0; }
-  #admin .sheetbox p { margin: 0; padding: 6px 16px; font-size: 12px; color: #666; border-top: 1px solid #eee; }
-  #admin button:focus-visible, #admin a:focus-visible, #admin input:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  @media (max-width: 700px) {
-    #admin .abody { flex-direction: column; overflow-y: auto; }
-    #admin .people { width: auto; border-right: 0; border-bottom: 1px solid #ddd; overflow: visible; }
-    #admin .sheetbox { flex: none; height: 75vh; } }
-  @media (pointer: coarse) { #admin .add input[type=email] { font-size: 16px; } #admin .save, #admin .close, #admin .users button { min-height: 44px; } }
+  #admin button:focus-visible, #admin select:focus-visible, #admin input:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (pointer: coarse) { #admin .add input[type=email], #admin select { font-size: 16px; } #admin .save, #admin .close, #admin .users button, #admin select { min-height: 44px; } }
   html.dark #admin { background: #1E2327; }
-  html.dark #admin .atop, html.dark #admin .people, html.dark #admin .users li, html.dark #admin .sheetbox p { border-color: #3B444B; }
-  html.dark #admin .add input[type=email] { background: #262C31; color: #E8EAED; border-color: #3B444B; }
-  html.dark #admin .add label, html.dark #admin .users label, html.dark #admin .msg, html.dark #admin .hint, html.dark #admin .sheetbox p { color: #A7B0B7; }
-  html.dark #admin .close, html.dark #admin .open { color: #5CC2F5; }
+  html.dark #admin .atop, html.dark #admin .users li { border-color: #3B444B; }
+  html.dark #admin .add input[type=email], html.dark #admin select { background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #admin .add label, html.dark #admin .msg, html.dark #admin .hint { color: #A7B0B7; }
+  html.dark #admin .close { color: #5CC2F5; }
   html.dark #admin .users button, html.dark #admin .msg.err { color: #EF9A9A; }
-  html.dark #admin button:focus-visible, html.dark #admin a:focus-visible, html.dark #admin input:focus-visible { outline-color: #5CC2F5; }
+  html.dark #admin button:focus-visible, html.dark #admin select:focus-visible, html.dark #admin input:focus-visible { outline-color: #5CC2F5; }
 </style>
 <script>
 // Not inside other sites' pages: a framed map could trick an admin into clicking (GitHub Pages can't send frame headers).
@@ -471,48 +462,31 @@ darkQuery.addEventListener('change', applyTheme);
   <div class="atop"><h2 id="admin-title">Admin</h2><button type="button" class="close">Close</button></div>
   <div class="abody">
     <fieldset class="people">
-      <h3>Who can open Admin</h3>
-      <div class="mode">
-        <label class="chk"><input type="radio" name="adminmode" value=""> Every editor of the sheet</label>
-        <label class="chk"><input type="radio" name="adminmode" value="1"> Only people ticked Admin below</label>
-      </div>
-      <h3>People who can open the map</h3>
+      <h3>People who can open the maps</h3>
       <form class="add">
         <label>Google email<input name="email" type="email" required autocomplete="off"></label>
-        <label class="chk"><input name="editor" type="checkbox"> Can edit the sheet and projects</label>
+        <label>Access<select name="role"><option value="viewer">Viewer: sees the projects</option><option value="editor">Editor: can also add, edit and delete</option><option value="admin">Admin: can also open this page</option></select></label>
         <button class="save">Add</button>
       </form>
       <p class="msg" aria-live="polite"></p>
       <ul class="users"></ul>
-      <h3>Map positions</h3>
-      <p class="hint">Finds the map position of every row whose Lat is blank, like <b>Map → Fill coordinates</b> in the sheet. A big batch can take a few minutes.</p>
-      <p><button type="button" class="save fill">Fill coordinates</button></p>
-      <p class="msg fillmsg" aria-live="polite"></p>
-      <p class="hint">Editors can open the sheet and edit or delete projects on the map. Google may email people when they're made editors. The sheet's owner can always open Admin.</p>
+      <p class="hint">Access covers every map. People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
     </fieldset>
-    <div class="sheetbox">
-      <iframe title="The Google Sheet"></iframe>
-      <p>Sheet blank or asking you to sign in? <a class="open" target="_blank" rel="noopener">Open it in a new tab</a>. Some browsers block Google sign-in inside a page.</p>
-    </div>
   </div>
 </dialog>
 <script>
-// Sheets in the switcher: [key used in ?sheet=, label, web app URL from that sheet's Apps Script deployment].
-// The first one is the default. The web app returns only the map's columns, so the sheet itself stays private.
+// Maps in the switcher: [key used in ?sheet=, label]. The first one is the default. Labels are replaced by the
+// database's map names once it answers.
 const SHEETS = [
-  ['us',     'US',           'https://script.google.com/macros/s/AKfycbyc57-QEMwJ9cscKLCPwFnmPCPgdHCQhS9iZVeOhf0JwP20LRpxQQiBcS3XTiS0-V55/exec'],
-  ['texas', 'Texas', 'https://script.google.com/macros/s/AKfycbzihscU42IeniteZQ1geqzj5nP9cCS_qWC8AdgcdqgtVoqDOUKQtumwkUWkzqt88GW_/exec'],
+  ['us',     'US'],
+  ['texas', 'Texas'],
 ];
 
 const params = new URLSearchParams(location.search);
 const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
-// ?src= points the map at a local test file, honored only on this computer: on the live site it would let a
-// crafted link send the visitor's sign-in token to someone else's server.
+// Settings that point the map elsewhere (?api=) work only on this computer: on the live site a crafted link
+// could send the visitor's sign-in to someone else's server.
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-// The map reads from the Cloudflare Worker (worker/index.js), which answers in well under a second instead of the
-// web app's 5-20 s; edits still go to the sheet's web app. Leave WORKER empty to read from the web apps.
-const WORKER = 'https://salesmap.odphiduck.workers.dev';
-const src = (local && params.get('src')) || (WORKER ? `${WORKER}/?sheet=${sheet[0]}` : sheet[2]);
 const TOKEN = 'mapToken';
 const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
 const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
@@ -524,7 +498,6 @@ const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
 // What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
 const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStorage.getItem(PASS)]
   : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
-const dataUrl = ([key, value]) => { const u = new URL(src, location.href); u.searchParams.set(key, value); return u; };
 // The web app takes a few seconds to answer, so a signed-in visitor's request starts now, while the map scripts load.
 // ?api= points at a local copy of the API (npx wrangler dev in api/), honored only on this computer.
 const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'demo';
@@ -550,7 +523,7 @@ function apiMaps(maps) {
   document.title = `${sheet[1]} Projects Map`;
   labelToggle(panel.classList.contains('open'));
 }
-const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', rows: d.projects.map(p => {
+const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
   return r;
@@ -810,36 +783,20 @@ function stopEditing() {
   openDetail(shownItem, true);
   $('dname').focus({ preventScroll: true });
 }
-// Sends an edit or delete to the web app, then reloads the sheet so the map shows the result.
-const CHANGE_ERRORS = {
+// What the API's errors mean, in words.
+const API_ERRORS = {
   'signin': 'Your sign-in ran out. Reload the page and try again.',
-  'not an editor': "Only the sheet's editors can change projects.",
-  'changed': 'This project was changed in the sheet since the map loaded. Reload the page and try again.',
-  'duplicate': 'Two rows in the sheet have this name and address. Change it in the sheet instead.',
-  'formula': 'This row is filled in by a formula. Change it in the sheet instead.',
-  'bad email': "That isn't an email address.",
-  'not an admin': "Only the map's admins can do this. Reload the page to see what you can do.",
-  'self': "You can't remove yourself or change your own editing or Admin here.",
-  'owner': "The sheet's owner always has access.",
-  'not google': "Google couldn't make that address an editor. It has to be a Google account.",
-};
-async function post(body) {
-  const cred = credential();
-  if (!cred) throw new Error(CHANGE_ERRORS.signin);
-  let out;
-  try {
-    const res = await fetch(sheet[2], { method: 'POST', body: JSON.stringify({ [cred[0]]: cred[1], ...body }) });
-    out = await res.json();
-  } catch (e) { throw new Error("Couldn't reach the sheet. Check your connection and try again."); }
-  if (out.error) throw new Error(CHANGE_ERRORS[out.error] || `Couldn't save (${out.error}).`);
-  return out;
-}
-const API_ERRORS = { 'signin': CHANGE_ERRORS.signin, 'read only': CHANGE_ERRORS['not an editor'],
+  'read only': 'Only editors can change projects.',
+  'not an admin': 'Only admins can do this. Reload the page to see what you can do.',
   'not found': 'This project was deleted since the map loaded. Reload the page.',
-  'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.", 'name required': 'A project needs a name.' };
+  'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.",
+  'name required': 'A project needs a name.',
+  'bad email': 'Enter a whole email address, like name@gmail.com.',
+  'yourself': "You can't change or remove your own access (so there's always an admin). Another admin can.",
+};
 async function change(body, it) {
   const cred = credential();
-  if (!cred) throw new Error(CHANGE_ERRORS.signin);
+  if (!cred) throw new Error(API_ERRORS.signin);
   const fields = {}, back = Object.fromEntries(Object.entries(API_COLS).map(([k, f]) => [f, k]));
   for (const [f, v] of Object.entries(body.values || {})) {
     if (f !== 'Project Value') { fields[back[f]] = v; continue; }
@@ -906,23 +863,29 @@ new L.Control.Share().addTo(map);
 
 const $ = id => document.getElementById(id);
 const status = $('status'), panel = $('panel'), toggle = $('toggle');
-// Admin page (sheet editors; the web app checks again on every request): the Access tab with an Editor switch per
-// person, and the sheet itself in a frame, which Google shows only to someone signed in to Google as an editor.
+// Admin page (admins; the API checks again on every request): who can open the maps, as viewer, editor or admin.
 const admin = $('admin'), people = admin.querySelector('.people'), addForm = admin.querySelector('.add');
-async function adminDo(body, msg, m = admin.querySelector('.msg')) {
+const ROLES = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
+async function adminDo(method, body, msg) {
+  const m = admin.querySelector('.msg');
   m.textContent = msg;
   m.classList.remove('err');
   people.disabled = true;
   try {
-    const out = await post(body), mine = u => u.owner || u.email === out.me;
-    admin.querySelector('.users').innerHTML = out.users.map(u => `<li><span class="em">${esc(u.email)}${u.owner ? ' (owner)' : u.email === out.me ? ' (you)' : ''}</span>` +
-      `<label><input type="checkbox" data-ed="${esc(u.email)}"${u.editor ? ' checked' : ''}${mine(u) ? ' disabled' : ''}> Editor</label>` +
-      (out.adminsOnly ? `<label><input type="checkbox" data-ad="${esc(u.email)}"${u.admin ? ' checked' : ''}${mine(u) ? ' disabled' : ''}> Admin</label>` : '') +
-      (mine(u) ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) + '</li>').join('');
-    people.querySelector(`[name=adminmode][value="${out.adminsOnly ? 1 : ''}"]`).checked = true;
-    if (!admin.querySelector('iframe').src) admin.querySelector('iframe').src = out.url;
-    admin.querySelector('.open').href = out.url;
-    m.textContent = out.filled || `${out.users.length} ${out.users.length === 1 ? 'person' : 'people'} can open the ${sheet[1]} map.`;
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    let out;
+    try {
+      const res = await fetch(`${API}/members?company=${COMPANY}&map=${sheet[0]}`, { method, body: body && JSON.stringify(body),
+        headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' } });
+      out = await res.json();
+    } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+    admin.querySelector('.users').innerHTML = out.members.map(u => `<li><span class="em">${esc(u.email)}${u.email === out.me ? ' (you)' : ''}</span>` +
+      `<select data-em="${esc(u.email)}" aria-label="Access for ${esc(u.email)}"${u.email === out.me ? ' disabled' : ''}>` +
+      Object.entries(ROLES).map(([r, label]) => `<option value="${r}"${r === u.role ? ' selected' : ''}>${label}</option>`).join('') + '</select>' +
+      (u.email === out.me ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) + '</li>').join('');
+    m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
     return true;
   } catch (err) {
     m.textContent = err.message;
@@ -933,30 +896,23 @@ async function adminDo(body, msg, m = admin.querySelector('.msg')) {
   }
 }
 function openAdmin() {
-  $('admin-title').textContent = `Admin · ${sheet[1]}`;
+  $('admin-title').textContent = 'Admin · People';
   admin.showModal();
-  adminDo({ action: 'users' }, 'Loading people…');
+  adminDo('GET', null, 'Loading people…');
 }
 admin.querySelector('.close').onclick = () => admin.close();
-admin.querySelector('.fill').onclick = async () => {
-  if (await adminDo({ action: 'fill' }, 'Filling coordinates… this can take a few minutes.', admin.querySelector('.fillmsg'))) getData('Please sign in again.').then(r => use(r, true), () => {});
-};
 addForm.onsubmit = async ev => {
   ev.preventDefault();
   const email = addForm.elements.email.value.trim();
-  if (await adminDo({ action: 'adduser', email, editor: addForm.elements.editor.checked }, `Adding ${email}…`)) addForm.reset();
+  if (await adminDo('POST', { email, role: addForm.elements.role.value }, `Adding ${email}…`)) addForm.reset();
 };
 admin.querySelector('.users').onchange = async ev => {
-  const box = ev.target, { ed, ad } = box.dataset;
-  const body = ed ? { action: 'editor', email: ed, editor: box.checked } : ad ? { action: 'admin', email: ad, admin: box.checked } : null;
-  if (body && !await adminDo(body, 'Saving…')) box.checked = !box.checked;
-};
-admin.querySelector('.mode').onchange = async ev => {
-  if (!await adminDo({ action: 'adminmode', only: !!ev.target.value }, 'Saving…')) people.querySelector(`[name=adminmode]:not([value="${ev.target.value}"])`).checked = true;
+  const sel = ev.target, email = sel.dataset.em;
+  if (email && !await adminDo('POST', { email, role: sel.value }, 'Saving…')) adminDo('GET', null, 'Loading people…');
 };
 admin.querySelector('.users').onclick = ev => {
   const email = ev.target.dataset?.rm;
-  if (email && confirm(`Remove ${email} from the ${sheet[1]} map? If they're an editor of the sheet, that's removed too.`)) adminDo({ action: 'removeuser', email }, `Removing ${email}…`);
+  if (email && confirm(`Remove ${email}? They won't be able to open any of the maps.`)) adminDo('DELETE', { email }, `Removing ${email}…`);
 };
 document.title = `${sheet[1]} Projects Map`;
 
@@ -1497,7 +1453,7 @@ function show(reply, again) {
     // On a phone an empty map gives no clue what to do, so open the panel with the tier boxes.
     if (!shown.length && narrow.matches) setPanel(true);
   }
-  status.textContent = missing ? `${missing} of ${data.length} rows have no Lat/Lng yet. Run Map → Fill coordinates in the sheet.` : '';
+  status.textContent = missing ? `${missing} of ${data.length} projects have no map position yet. Edit each one and give it a full address.` : '';
 }
 
 if (savedReply) show(savedReply);
@@ -1520,10 +1476,9 @@ getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
   .then(reply => use(reply, false))
   // A web app error comes back as an HTML page, so res.json() lands here too.
   .catch(err => {
-    if (savedReply) { status.textContent = "Couldn't reach the sheet, so this is the copy saved on this device."; return; }
+    if (savedReply) { status.textContent = "Couldn't reach the database, so this is the copy saved on this device."; return; }
     status.textContent = err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
-      : WORKER ? 'Could not load the sheet. Has it been connected (Map → Connect to the fast map)?'
-      : 'Could not load the sheet. Is its web app deployed with access "Anyone"?';
+      : "Couldn't load the projects. Check your connection and reload the page.";
   });
 </script>
 </body>

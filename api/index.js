@@ -4,6 +4,7 @@
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
 //   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
+//   GET / POST / DELETE /members                        who has access: admin only, see members() below
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
 // Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
@@ -22,7 +23,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url), p = url.searchParams;
     const [, route, idText, extra] = url.pathname.split('/');
-    if (route !== 'projects' || extra !== undefined) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members'].includes(route) || extra !== undefined || (route === 'members' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -34,6 +35,7 @@ export default {
       JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?`)
       .bind(email, p.get('company'), p.get('map')).first();
     if (!me) return reply({ error: 'not allowed', email }, 403);
+    if (route === 'members') return members(req, env, me, email);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -119,6 +121,36 @@ export default {
     return reply({ error: 'bad request' }, 405);
   },
 };
+
+// Who can open the company's maps (admins only). Access is per company, so it covers every map.
+//   GET    /members                     → {me, members:[{email, role}]}
+//   POST   /members  {email, role}      adds someone, or changes their role → the list
+//   DELETE /members  {email}            takes their access away → the list
+// Nobody can change or remove themselves, so the company always keeps the admin who is doing it.
+async function members(req, env, me, myEmail) {
+  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  if (req.method !== 'GET') {
+    let b = null;
+    try { b = JSON.parse(await req.text()); } catch (e) { /* checked below */ }
+    const email = typeof b?.email === 'string' ? b.email.trim().toLowerCase() : '';
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'bad email' }, 400);
+    if (email === myEmail) return reply({ error: 'yourself' }, 400);
+    if (req.method === 'POST') {
+      if (!['viewer', 'editor', 'admin'].includes(b.role)) return reply({ error: 'bad role' }, 400);
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO users (email) VALUES (?) ON CONFLICT (email) DO NOTHING').bind(email),
+        env.DB.prepare(`INSERT INTO memberships (company_id, user_id, role) SELECT ?, id, ? FROM users WHERE email = ?
+          ON CONFLICT (company_id, user_id) DO UPDATE SET role = excluded.role`).bind(me.company_id, b.role, email),
+      ]);
+    } else if (req.method === 'DELETE') {
+      await env.DB.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = (SELECT id FROM users WHERE email = ?)')
+        .bind(me.company_id, email).run();
+    } else return reply({ error: 'bad request' }, 405);
+  }
+  const { results } = await env.DB.prepare(`SELECT u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
+  return reply({ me: myEmail, members: results });
+}
 
 // Keeps only known fields, checked: text ≤ 2000 chars (blank → null), value_usd a whole number, lat/lng on the globe.
 // Returns the cleaned fields, or an error message string.

@@ -8,8 +8,8 @@ npx wrangler d1 execute projects-map --local --persist-to "$T" --file schema.sql
 npx wrangler d1 execute projects-map --local --persist-to "$T" --command "
   INSERT INTO companies (id, name, slug) VALUES (1, 'Demo', 'demo');
   INSERT INTO maps (id, company_id, key, name) VALUES (1, 1, 'us', 'US'), (2, 1, 'austin', 'Austin');
-  INSERT INTO users (id, email) VALUES (1, 'ed@x.com'), (2, 'vi@x.com');
-  INSERT INTO memberships (company_id, user_id, role) VALUES (1, 1, 'editor'), (1, 2, 'viewer');
+  INSERT INTO users (id, email) VALUES (1, 'ed@x.com'), (2, 'vi@x.com'), (3, 'ad@x.com');
+  INSERT INTO memberships (company_id, user_id, role) VALUES (1, 1, 'editor'), (1, 2, 'viewer'), (1, 3, 'admin');
   INSERT INTO projects (company_id, map_id, name) VALUES (1, 2, 'Austin only');" >/dev/null
 printf 'PASS_SECRET=localtest\n' > "$T/vars"
 npx wrangler dev --local --persist-to "$T" --env-file "$T/vars" --port $PORT >"$T/log" 2>&1 & DEV=$!
@@ -17,7 +17,7 @@ for i in $(seq 1 40); do curl -s "localhost:$PORT" >/dev/null && break; sleep 1;
 pass() { node -e 'const c=require("crypto"),b=s=>Buffer.from(s).toString("base64url");
   const body=b(JSON.stringify({e:process.argv[1],x:Math.floor(Date.now()/1000)+86400}));
   console.log(body+"."+c.createHmac("sha256","localtest").update(body).digest("base64url"))' "$1"; }
-ED="Authorization: Bearer $(pass ed@x.com)"; VI="Authorization: Bearer $(pass vi@x.com)"
+ED="Authorization: Bearer $(pass ed@x.com)"; VI="Authorization: Bearer $(pass vi@x.com)"; AD="Authorization: Bearer $(pass ad@x.com)"
 fail=0
 check() { [ $# -eq 3 ] || { echo "FAIL $1: check got $# arguments"; fail=1; return; }; case "$2" in *"$3"*) echo "ok   $1";; *) echo "FAIL $1: $2"; fail=1;; esac; }
 check "no sign-in"        "$(curl -s "$U")" '"error":"signin"'
@@ -44,5 +44,17 @@ check "deleted is hidden" "$(curl -s -H "$ED" "$U")" '"projects":[]'
 check "change log"        "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --json --command \
   "SELECT group_concat(action) AS a, max(changes) AS c FROM project_changes WHERE project_id = 2" 2>/dev/null)" \
   '"a": "create,update,delete"' # a refused save leaves no entry
+M="localhost:$PORT/members?company=demo&map=us"
+member() { printf '{"email":"%s","role":"%s"}' "$1" "$2"; }
+check "editor can't admin"  "$(curl -s -H "$ED" "$M")" 'not an admin'
+check "admin lists people"  "$(curl -s -H "$AD" "$M")" '"members":[{"email":"ad@x.com","role":"admin"},{"email":"ed@x.com","role":"editor"},{"email":"vi@x.com","role":"viewer"}]'
+check "add someone"         "$(curl -s -H "$AD" -X POST -d "$(member ' New@X.com ' viewer)" "$M")" '{"email":"new@x.com","role":"viewer"}'
+check "newcomer can read"   "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" '"role":"viewer"'
+check "change role"         "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor"}'
+check "bad role"            "$(curl -s -H "$AD" -X POST -d "$(member new@x.com owner)" "$M")" 'bad role'
+check "bad email"           "$(curl -s -H "$AD" -X POST -d "$(member nope viewer)" "$M")" 'bad email'
+check "not yourself"        "$(curl -s -H "$AD" -X POST -d "$(member AD@x.com viewer)" "$M")" '"error":"yourself"'
+check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin"},{"email":"ed@x.com","role":"editor"},{"email":"vi@x.com","role":"viewer"}]'
+check "removed is out"      "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" 'not allowed'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 exit $fail
