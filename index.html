@@ -12,11 +12,21 @@
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://salesmap.odphiduck.workers.dev" crossorigin>
 <link rel="preconnect" href="https://api.texdirt.com" crossorigin>
 <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
 <meta name="theme-color" content="#0288D1">
+<!-- Link previews (texts, Slack, social): the map itself needs a sign-in, so previews show the logo only. -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://texdirt.com/">
+<meta property="og:site_name" content="TexDirt">
+<meta property="og:title" content="TexDirt Projects Map">
+<meta property="og:description" content="Construction projects map for the TexDirt sales team. Sign in to view.">
+<meta property="og:image" content="https://texdirt.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TexDirt, Texas Earthwork logo">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Projects Map">
@@ -257,6 +267,7 @@
   html.dark #who { border-top-color: #2E353A; }
   html.dark #signin { background: rgba(18, 22, 25, .85); }
   html.dark #signin .legal { border-top-color: #3B444B; }
+  html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
   html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
   html.dark .priv summary { color: #5CC2F5; }
   html.dark #list button { border-bottom-color: #2A3035; }
@@ -450,7 +461,7 @@ darkQuery.addEventListener('change', applyTheme);
 <div id="status" role="status">Loading sheet…</div>
 <div id="signin" hidden role="dialog" aria-modal="true" aria-labelledby="signin-title" aria-describedby="signin-msg" tabindex="-1">
   <div class="card">
-    <img src="icon-192.png" alt="" width="56" height="56">
+    <img src="logo.png" alt="TexDirt, Texas Earthwork" width="150" height="194">
     <h1 id="signin-title">Projects Map</h1>
     <p id="signin-msg"></p>
     <div id="gbtn"></div>
