@@ -23,7 +23,16 @@ const localStorage = { getItem: k => window.localStorage.getItem('test:' + k),
   setItem: (k, v) => window.localStorage.setItem('test:' + k, v), removeItem: k => window.localStorage.removeItem('test:' + k) };
 // Not inside other sites' pages""")
 swap("const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)_/.test(k)).forEach(k => localStorage.removeItem(k));",
-     "const forgetSaved = () => Object.keys(window.localStorage).filter(k => /^test:(data|pass|changes|view)_/.test(k)).forEach(k => window.localStorage.removeItem(k));")
+     "const forgetSaved = () => Object.keys(window.localStorage).filter(k => /^test:(data|pass|changes|view)(_|$)/.test(k)).forEach(k => window.localStorage.removeItem(k));")
+# One sign-in for every map: the API's pass belongs to the person, not the map (access is per company).
+swap("const PASS = `pass_${sheet[0]}`;", "const PASS = 'pass';")
+swap("const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;\n", """const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
+// Picks up a pass saved per map before there was one for all, so nobody has to sign in again.
+if (!passOk(localStorage.getItem(PASS))) {
+  const old = Object.keys(window.localStorage).filter(k => k.startsWith('test:pass_')).map(k => window.localStorage.getItem(k)).find(passOk);
+  if (old) localStorage.setItem(PASS, old);
+}
+""")
 # Not registering the offline helper: it would cache this page as the live map's offline copy.
 swap("if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});\n", '')
 

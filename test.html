@@ -521,9 +521,14 @@ const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g,
 const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
 // After a Google sign-in the sheet's script hands out its own 7-day pass, renewed daily, so visitors stay signed in.
 // Each sheet makes its own. A pass is "<base64 {e: email, x: expiry}>.<signature>"; only the script can check the signature.
-const PASS = `pass_${sheet[0]}`;
+const PASS = 'pass';
 const passClaims = p => claims('.' + String(p).split('.')[0]);
 const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
+// Picks up a pass saved per map before there was one for all, so nobody has to sign in again.
+if (!passOk(localStorage.getItem(PASS))) {
+  const old = Object.keys(window.localStorage).filter(k => k.startsWith('test:pass_')).map(k => window.localStorage.getItem(k)).find(passOk);
+  if (old) localStorage.setItem(PASS, old);
+}
 // What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
 const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStorage.getItem(PASS)]
   : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
@@ -1360,7 +1365,7 @@ const PRIVACY = 'Signing in with Google gives this map your name and email addre
   'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
   'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
   'Questions about your data: ask the map\'s owner.';
-const forgetSaved = () => Object.keys(window.localStorage).filter(k => /^test:(data|pass|changes|view)_/.test(k)).forEach(k => window.localStorage.removeItem(k));
+const forgetSaved = () => Object.keys(window.localStorage).filter(k => /^test:(data|pass|changes|view)(_|$)/.test(k)).forEach(k => window.localStorage.removeItem(k));
 
 // "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
 // A project that wasn't there is new; one whose columns changed is updated. Marks last 30 days on this device.
