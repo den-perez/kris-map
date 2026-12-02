@@ -2,7 +2,7 @@
 
 A live map of construction projects. Each time the page opens it asks the sheet's Apps Script web app for the **Master** tab, so edits to the sheet show up on the next refresh. The sheets themselves stay private: the web app runs as the sheet owner and returns only the columns the map needs.
 
-**Map:** https://den-perez.github.io/kris-map/
+**Map:** https://texdirt.com/ (formerly https://den-perez.github.io/kris-map/, which now redirects here)
 
 ## Using the map
 
@@ -40,8 +40,8 @@ Zoomed in to street level, each pin shows its project name beside it. On phones,
 
 Each sheet has its own link:
 
-- Austin Metro: https://den-perez.github.io/kris-map/?sheet=austin
-- US: https://den-perez.github.io/kris-map/?sheet=us (default)
+- Austin Metro: https://texdirt.com/?sheet=austin
+- US: https://texdirt.com/?sheet=us (default)
 
 The sheet needs an `Address` column. A name column can be `Name` or `Project Name`; a tier column can be `Tier / Priority` or `Tier`. An Address written as `lat, lng` (e.g. `31.80693, -106.6574`) is used as the pin location directly.
 
@@ -95,7 +95,7 @@ The sign-in button needs an OAuth client ID from Google Cloud:
 
 1. https://console.cloud.google.com → create a project (e.g. "Projects Map").
 2. **APIs & Services → OAuth consent screen**: External, app name, your email. No scopes needed.
-3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → Web application. Under **Authorized JavaScript origins** add `https://den-perez.github.io`.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → Web application. Under **Authorized JavaScript origins** add `https://texdirt.com` (and `https://den-perez.github.io`, the old address, until everyone has moved over).
 4. Put the Client ID (ends in `.apps.googleusercontent.com`) in `CLIENT_ID` in both `index.html` and `apps-script.gs`, and redeploy each sheet's script (new version).
 
 ## Pins
