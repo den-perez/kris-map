@@ -26,7 +26,7 @@ check "not a member"      "$(curl -s -H "Authorization: Bearer $(pass no@x.com)"
 check "create"            "$(curl -s -H "$ED" -X POST -d '{"name":" School ","value_usd":5,"lat":30.2,"evil":1}' "$U")" '"id":2,"name":"School"'
 check "create needs name" "$(curl -s -H "$ED" -X POST -d '{"status":"x"}' "$U")" 'name required'
 check "bad lat"           "$(curl -s -H "$ED" -X POST -d '{"name":"a","lat":99}' "$U")" 'bad lat'
-check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer"'
+check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer","maps":[{"key":"us","name":"US"},{"key":"austin","name":"Austin"}]'
 check "viewer can't edit" "$(curl -s -H "$VI" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/2?company=demo&map=us")" 'read only'
 check "update"            "$(curl -s -H "$ED" -X PATCH -d '{"status":"Active"}' "localhost:$PORT/projects/2?company=demo&map=us")" '"status":"Active"'
 check "other map's row"   "$(curl -s -H "$ED" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/1?company=demo&map=us")" 'not found'

@@ -1,6 +1,6 @@
 // Projects API on Cloudflare D1 (test copy; the live map still uses worker/ + the sheets).
 // Every request: Authorization: Bearer <pass or Google sign-in token>, plus ?company=<slug>&map=<key>.
-//   GET    /projects        → {role, projects:[…], pass?}      any member (viewer, editor, admin)
+//   GET    /projects        → {role, maps:[{key,name}], projects:[…], pass?}   any member (viewer, editor, admin)
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
 //   PATCH  /projects/<id>   body {…fields}        → {project}   editor or admin
 //   DELETE /projects/<id>                         → {ok:true}   editor or admin (soft delete: sets deleted_at)
@@ -33,9 +33,12 @@ export default {
     if (!me) return reply({ error: 'not allowed', email }, 403);
 
     if (req.method === 'GET' && !idText) {
-      const { results } = await env.DB.prepare(`SELECT ${COLS} FROM projects
-        WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id`).bind(me.company_id, me.map_id).all();
-      const out = { role: me.role, projects: results };
+      const [{ results }, { results: maps }] = await env.DB.batch([
+        env.DB.prepare(`SELECT ${COLS} FROM projects
+          WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL ORDER BY id`).bind(me.company_id, me.map_id),
+        env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id), // names for the switcher
+      ]);
+      const out = { role: me.role, maps, projects: results };
       // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
       if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
       return reply(out);
