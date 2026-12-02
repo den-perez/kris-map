@@ -504,11 +504,11 @@ darkQuery.addEventListener('change', applyTheme);
 // The first one is the default. The web app returns only the map's columns, so the sheet itself stays private.
 const SHEETS = [
   ['us',     'US',           'https://script.google.com/macros/s/AKfycbyc57-QEMwJ9cscKLCPwFnmPCPgdHCQhS9iZVeOhf0JwP20LRpxQQiBcS3XTiS0-V55/exec'],
-  ['austin', 'Austin Metro', 'https://script.google.com/macros/s/AKfycbzihscU42IeniteZQ1geqzj5nP9cCS_qWC8AdgcdqgtVoqDOUKQtumwkUWkzqt88GW_/exec'],
+  ['texas', 'Texas', 'https://script.google.com/macros/s/AKfycbzihscU42IeniteZQ1geqzj5nP9cCS_qWC8AdgcdqgtVoqDOUKQtumwkUWkzqt88GW_/exec'],
 ];
 
 const params = new URLSearchParams(location.search);
-const sheet = SHEETS.find(s => s[0] === params.get('sheet')) || SHEETS[0];
+const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
 // ?src= points the map at a local test file, honored only on this computer: on the live site it would let a
 // crafted link send the visitor's sign-in token to someone else's server.
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);

@@ -11,6 +11,10 @@ def swap(old, new):
     s = s.replace(old, new)
 
 swap('<title>Projects Map</title>', '<title>TEST Projects Map</title>')
+# The database calls the Austin sheet's map "texas" (the live map still says austin); old ?sheet=austin links still work.
+swap("  ['austin', 'Austin Metro',", "  ['texas', 'Texas',")
+swap("const sheet = SHEETS.find(s => s[0] === params.get('sheet')) || SHEETS[0];",
+     "const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];")
 swap('document.title = `${sheet[1]} Projects Map`;', 'document.title = `TEST ${sheet[1]} Projects Map`;')
 # Own storage, so the test page can't sign you out of the live map or overwrite its saved copy (same site).
 swap("<script>\n// Not inside other sites' pages", """<script>
