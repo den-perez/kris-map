@@ -162,8 +162,11 @@ async function placeProjects(env) {
 // What to ask OpenStreetMap, most exact first. Imported addresses carry notes and site names, e.g.
 // "Harald (BearKat Wind B), Glasscock County, TX (approximate)": try it without the notes in brackets, then drop the
 // leading parts one at a time ("Glasscock County, TX"), down to the town or county and state.
+// TxDOT-style road words OpenStreetMap doesn't know are dropped too: travel direction ("Nb", "SB", "E/B") and
+// service road ("Svrd", "Svc Rd"), so "3443 Ed Bluestein Blvd Nb, Austin" finds the street, not just Austin.
+const ROAD_NOISE = /\b(?:[NSEW]\/?B|Svrd|Svc Rd)\b\.?/gi;
 function placeQueries(address) {
-  const plain = address.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const plain = address.replace(/\s*\([^)]*\)/g, '').replace(ROAD_NOISE, '').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
   const parts = plain.split(',').map(s => s.trim()).filter(Boolean);
   const out = [plain];
   for (let i = 1; i <= parts.length - 2; i++) out.push(parts.slice(i).join(', '));
