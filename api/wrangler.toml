@@ -7,8 +7,8 @@ main = "index.js"
 compatibility_date = "2026-11-01"
 workers_dev = false
 routes = [{ pattern = "api.texdirt.com", custom_domain = true }]
-# Every 5 minutes: give map positions to projects that have an address but none (placeProjects in index.js).
-triggers = { crons = ["*/5 * * * *"] }
+# Every minute: give map positions to projects that have an address but none (placeProjects in index.js).
+triggers = { crons = ["* * * * *"] }
 
 [[d1_databases]]
 binding = "DB"
@@ -20,5 +20,5 @@ database_id = "4963b12c-87a5-4013-80fd-67e7222d2daf"
 name = "projects-api-test"
 workers_dev = false
 routes = [{ pattern = "test-api.texdirt.com", custom_domain = true }]
-triggers = { crons = ["*/5 * * * *"] }
+triggers = { crons = ["* * * * *"] }
 d1_databases = [{ binding = "DB", database_name = "projects-map-test", database_id = "b835654c-cd85-4508-99be-ba0395efb261" }]

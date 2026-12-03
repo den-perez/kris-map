@@ -8,7 +8,7 @@
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
 // Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
-// Every 5 minutes (crons in wrangler.toml) projects that have an address but no map position get one: see placeProjects.
+// Every minute (crons in wrangler.toml) projects that have an address but no map position get one: see placeProjects.
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
 const KEY = /^[a-z0-9-]{1,32}$/;
@@ -125,11 +125,11 @@ export default {
 };
 
 // Projects that reach the database without a map position (an import, say; the map's own form always sets one) are
-// looked up on OpenStreetMap from their address. The run stops after ~20 s and 40 lookups, within a scheduled
-// Worker's limits, and waits a second between lookups as OpenStreetMap asks; the next run carries on.
+// looked up on OpenStreetMap from their address. A run every minute stops after ~50 s and 40 lookups, so it
+// ends before the next one starts and stays within a Worker's 50-request limit, and waits a second between lookups as OpenStreetMap asks; the next run carries on.
 // A project no lookup can place keeps that address in geocode_failed, so it isn't tried again until the address changes.
 // Placing one sets updated_at, so the next map load shows it, and logs an update with no user (user_id NULL).
-const PLACE_SECONDS = 20, PLACE_LOOKUPS = 40;
+const PLACE_SECONDS = 50, PLACE_LOOKUPS = 40;
 async function placeProjects(env) {
   const start = Date.now();
   let lookups = 0;
