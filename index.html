@@ -79,10 +79,16 @@
     @keyframes card { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
     @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
     .rise { animation: rise .6s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d); }
-    .pin { transform-box: fill-box; transform-origin: center bottom; animation: drop .5s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(.4s + var(--i) * 70ms); }
+    .pinlayer { position: absolute; inset: 0; }
+    .pinwrap { position: absolute; width: 28px; height: 34px; margin: -34px 0 0 -14px; transform-origin: center bottom; }
+    .pin { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); box-sizing: border-box; }
+    .pin iconify-icon { transform: rotate(45deg); font-size: 17px; }
+    .bubble { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(55,71,79,.22); display: grid; place-items: center; }
+    .bubble b { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #263238; box-shadow: inset 0 0 0 2px #455A64; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+    .hero-pins > * { animation: drop .5s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(.4s + var(--i) * 70ms); }
     .card-in { animation: card .6s cubic-bezier(.16,1,.3,1) both; animation-delay: 1.4s; }
     @media (prefers-reduced-motion: reduce) {
-      .rise, .pin, .card-in { animation-name: fade; animation-duration: .3s; animation-delay: 0s; }
+      .rise, .hero-pins > *, .card-in { animation-name: fade; animation-duration: .3s; animation-delay: 0s; }
       .btn-primary:active, .btn-ghost:active { transform: none; }
     }
 
@@ -119,8 +125,8 @@
 <path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
 <g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
 <g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
-<circle cx="120" cy="90" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle cx="210" cy="250" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="330" cy="160" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="90" cy="300" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle cx="420" cy="310" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="500" cy="120" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="250" cy="60" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle cx="380" cy="60" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="40" cy="170" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="560" cy="250" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle cx="300" cy="330" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/>
-<circle cx="360" cy="262" r="17" fill="#fff" stroke="#455A64" stroke-width="3"/><text x="360" y="268" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#263238">12</text>
+
+
 </symbol></svg>
   <div class="min-h-screen bg-white" data-sd-id="1">
     <!-- Navigation -->
@@ -166,9 +172,10 @@
 <path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
 <g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
 <g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
-<circle class="pin" style="--i:1" cx="120" cy="90" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:2" cx="210" cy="250" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:3" cx="330" cy="160" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:4" cx="90" cy="300" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:5" cx="420" cy="310" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:6" cx="500" cy="120" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:7" cx="250" cy="60" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:8" cx="380" cy="60" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:9" cx="40" cy="170" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:10" cx="560" cy="250" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle class="pin" style="--i:11" cx="300" cy="330" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/>
-<g class="pin" style="--i:12"><circle cx="360" cy="262" r="17" fill="#fff" stroke="#455A64" stroke-width="3"/><text x="360" y="268" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#263238">12</text></g>
+
+
 </svg>
+          <div class="pinlayer hero-pins"></div>
 
           <!-- Project Detail Card Overlay -->
           <div class="card-in absolute top-6 right-6 w-72 bg-white shadow-2xl rounded border border-[#ddd] p-4 z-10" data-sd-id="33">
@@ -208,7 +215,7 @@
             </p>
           </div>
           <div class="md:w-1/2 relative overflow-hidden rounded-xl aspect-video border border-[#ddd]" data-sd-id="63">
-            <svg class="absolute inset-0 w-full h-full" role="img" aria-label="Map of project pins in four value-tier colors"><use href="#mockmap"/></svg>
+            <svg class="absolute inset-0 w-full h-full" role="img" aria-label="Map of project pins in four value-tier colors"><use href="#mockmap"/></svg><div class="pinlayer"></div>
           </div>
         </div>
 
@@ -335,4 +342,14 @@
     </footer>
   </div>
 
+<script>
+// Same pins as the map: teardrop in the tier color (Okabe-Ito) with the category icon, plus a cluster bubble.
+const TIERS = [['#D55E00', '#fff'], ['#E69F00', '#212121'], ['#009E73', '#fff'], ['#0072B2', '#fff']];
+const PINS = [[20,22,0,'warehouse'],[35,62,2,'water_drop'],[55,40,3,'corporate_fare'],[15,75,1,'front_loader'],[70,78,2,'school'],[83,30,3,'local_hospital'],[42,15,1,'bolt'],[63,15,2,'factory'],[7,42,3,'train'],[93,62,0,'location_city'],[50,82,3,'apartment']];
+document.querySelectorAll('.pinlayer').forEach(layer => {
+  layer.innerHTML = PINS.map(([x, y, t, icon], i) =>
+    `<div class="pinwrap" style="left:${x}%;top:${y}%;--i:${i}"><div class="pin" style="background:${TIERS[t][0]}"><iconify-icon icon="material-symbols:${icon.replace(/_/g,'-')}" style="color:${TIERS[t][1]}"></iconify-icon></div></div>`).join('') +
+    `<div class="bubble" style="left:60%;top:65%;--i:11"><b>12</b></div>`;
+});
+</script>
 </body></html>
