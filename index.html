@@ -60,13 +60,27 @@
   #panel.folded #optbtn .material-symbols-outlined { transform: none; }
   #panel.folded #opts { display: none; }
   #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
-  #q { margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+  #q { width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+  /* Search suggestions as you type, grouped: Projects, Companies, Locations, Categories, Status, then a place lookup. */
+  #qwrap { position: relative; }
+  #qres { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: min(60vh, 460px); overflow-y: auto;
+    background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 4px 0; }
+  #qres[hidden] { display: none; }
+  #qres .grp { padding: 8px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6B7680; }
+  #qres [role=option] { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  #qres [role=option] .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #qres [role=option] .s { color: #6B7680; font-size: 12px; white-space: nowrap; }
+  #qres [role=option] .sub { display: block; color: #6B7680; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  #qres [role=option].on, #qres [role=option]:hover { background: #EAF3FA; }
+  #qres mark { background: none; color: inherit; font-weight: 700; }
+  #qres .go { color: #0277BD; }
+  @media (pointer: coarse) { #qres [role=option] { min-height: 40px; align-items: center; font-size: 15px; } }
   #q:focus, #sheet:focus { outline: 2px solid #0288D1; outline-offset: 0; }
   /* On phones (either way up), and on desktop while the panel is hidden, the map picker sits in the map's top-left corner (placeSheet). */
   .mapsheet #sheet { margin: 0; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
   .mapsheet[hidden] { display: none; }
   @media (pointer: fine) { .mapsheet #sheet { font-size: 14px; } } /* the map sets 12px; touch screens keep 16px */
-  #panel > #q:first-child { margin-top: 12px; }
+  #panel > #qwrap:first-child #q { margin-top: 12px; }
   @media (max-width: 700px) { .mapsheet #sheet { min-height: 40px; padding: 6px 10px; } }
   #tiers { border: 0; padding: 8px 0 4px; display: grid; gap: 2px; }
   #tiers label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -297,6 +311,10 @@
   html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
   html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
   html.dark .priv summary { color: #5CC2F5; }
+  html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
+  html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
+  html.dark #qres .go { color: #5CC2F5; }
   html.dark .mcard { background: #1E2327; color: #C9CED3; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
   html.dark .mcard button, html.dark .privbtn { color: #5CC2F5; }
   html.dark #acct .acts3 button:hover, html.dark #acct .acts3 button:focus-visible { background: #2A3238; }
@@ -464,7 +482,8 @@ darkQuery.addEventListener('change', applyTheme);
 <h1 class="sr-only">Projects map</h1>
 <aside id="panel" aria-label="Projects">
   <select id="sheet" aria-label="Choose sheet"></select>
-  <input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off" list="suggest"><datalist id="suggest"></datalist>
+  <div id="qwrap"><input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off"
+    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div id="qres" role="listbox" aria-label="Search suggestions" hidden></div></div>
   <div id="optrow">
     <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
     <label id="listtools" title="List only the projects in the part of the map on screen"><input type="checkbox" id="inview"> In view only</label>
@@ -619,7 +638,6 @@ const FIELDS = ['Record Type', 'Category', 'Tier / Priority', 'Status', 'Zone', 
   'Start Date', 'End Date', 'General Contractor', 'Project Value', 'Notes'];
 // Columns the search box looks in.
 const SEARCH_FIELDS = ['Name', 'Address', 'Category', 'General Contractor', 'Status', 'Zone', 'Project Value', 'Notes'];
-const SUGGEST_FIELDS = ['Name', 'General Contractor', 'Category', 'Zone', 'Status']; // offered as you type
 const FILTERS = ['Status', 'Category', 'Zone']; // a dropdown each, when the sheet has 2+ values for it
 const LIST_LIMIT = 200; // longer lists slow the panel down; the count says how many more match
 
@@ -1136,7 +1154,7 @@ sheetBox.onAdd = () => { const d = L.DomUtil.create('div', 'mapsheet'); L.DomEve
 sheetBox.addTo(map);
 function placeSheet() {
   const onMap = phone.matches || panel.classList.contains('shut'), box = sheetBox.getContainer();
-  if (onMap) box.appendChild($('sheet')); else panel.insertBefore($('sheet'), $('q'));
+  if (onMap) box.appendChild($('sheet')); else panel.insertBefore($('sheet'), $('qwrap'));
   box.hidden = !onMap;
 }
 phone.addEventListener('change', placeSheet);
@@ -1256,16 +1274,17 @@ $('list').onclick = e => {
   const s = e.target.closest('button[data-s]');
   if (s) { toggleStar(items[s.dataset.s].key); $('list').querySelector(`[data-s="${s.dataset.s}"]`)?.focus(); return; }
   const btn = e.target.closest('button[data-i]');
-  if (!btn) return;
-  const { marker } = items[btn.dataset.i];
+  if (btn) goTo(items[btn.dataset.i]);
+};
+// The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then show its details and make it bounce.
+function goTo(it) {
   if (narrow.matches) setPanel(false);
-  // The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then show its details and make it bounce.
-  cluster.zoomToShowLayer(marker, () => {
-    openDetail(items[btn.dataset.i]);
-    const el = marker.getElement()?.querySelector('.pin');
+  cluster.zoomToShowLayer(it.marker, () => {
+    openDetail(it);
+    const el = it.marker.getElement()?.querySelector('.pin');
     if (el) { el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked'); }
   });
-};
+}
 // Hover or keyboard focus on a list row: make its pin pop out on the map (or the bubble it's in, if clustered).
 let hovered;
 function hover(it) {
@@ -1281,7 +1300,70 @@ $('list').addEventListener('focusin', e => hover(rowItem(e)));
 $('list').addEventListener('mouseleave', () => hover(null));
 $('list').addEventListener('focusout', () => hover(null));
 let timer;
-$('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => fit(render()), 120); };
+$('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => { fit(render()); suggest(); }, 120); };
+
+// Search suggestions, grouped by what matched. A project opens it; any other row searches for that name or place.
+const cityOf = a => { // "12 Main St, Bee Cave, TX 78738" → "Bee Cave, TX"
+  const parts = String(a || '').replace(/\([^)]*\)/g, '').split(',').map(x => x.trim()).filter(Boolean);
+  const st = parts.findIndex(x => /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/.test(x));
+  return st > 0 && !/\d/.test(parts[st - 1]) ? `${parts[st - 1]}, ${parts[st].slice(0, 2)}` : '';
+};
+let qopts = [], qon = -1;
+function suggest() {
+  const q = $('q').value.trim(), ql = q.toLowerCase(), box = $('qres');
+  if (q.length < 2 || document.activeElement !== $('q')) return closeSuggest();
+  const hl = t => { const i = t.toLowerCase().indexOf(ql); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
+  const on = LAYERS.map((_, i) => !!$('tiers').querySelector(`input[value="${i}"]:checked`));
+  const pool = items.filter(it => on[it.layer]); // only projects that can show on the map
+  const tally = get => { const m = new Map(); for (const it of pool) for (const v of [].concat(get(it))) if (v && v.toLowerCase().includes(ql)) m.set(v, (m.get(v) || 0) + 1);
+    return [...m].sort((a, b) => (b[0].toLowerCase().startsWith(ql) - a[0].toLowerCase().startsWith(ql)) || b[1] - a[1]).slice(0, 5); };
+  const groups = [];
+  const byName = pool.filter(it => (it.r['Name'] || '').toLowerCase().includes(ql));
+  if (byName.length) groups.push(['Projects', byName.slice(0, 5).map(it => ({ it, html: `<span class="t">${hl(it.r['Name'])}</span><span class="s">${esc(LAYERS[it.layer][0].split(' (')[0])}</span>` }))]);
+  const companies = tally(it => String(it.r['General Contractor'] || '').trim());
+  if (companies.length) groups.push(['Companies', companies.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
+  const places = tally(it => [cityOf(it.r['Address']), String(it.r['Zone'] || '').trim()]);
+  const byAddr = pool.filter(it => (it.r['Address'] || '').toLowerCase().includes(ql) && !places.some(([v]) => v.toLowerCase().includes(ql) && cityOf(it.r['Address']) === v)).slice(0, 3);
+  if (places.length || byAddr.length) groups.push(['Locations', [...places.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` })),
+    ...byAddr.map(it => ({ it, html: `<span class="t">${hl(it.r['Address'])}<span class="sub">${esc(it.r['Name'] || 'Untitled')}</span></span>` }))]]);
+  for (const [label, f] of [['Categories', 'Category'], ['Status', 'Status']]) {
+    const vals = tally(it => String(it.r[f] || '').trim());
+    if (vals.length) groups.push([label, vals.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
+  }
+  groups.push(['', [{ place: q, html: `<span class="t go">Go to “${esc(q)}” on the map</span>` }]]);
+  qopts = groups.flatMap(([, rows]) => rows); qon = -1;
+  let n = 0;
+  box.innerHTML = groups.map(([label, rows]) => (label ? `<div class="grp" role="presentation">${label}</div>` : '') +
+    rows.map(r => `<div role="option" id="qo${n}" data-n="${n++}" aria-selected="false">${r.html}</div>`).join('')).join('');
+  box.hidden = false;
+  $('q').setAttribute('aria-expanded', 'true');
+}
+function closeSuggest() { $('qres').hidden = true; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); qon = -1; }
+function pickSuggest(n) {
+  const o = qopts[n];
+  if (!o) return;
+  closeSuggest();
+  if (o.it) { $('q').blur(); return goTo(o.it); }
+  if (o.place) return findPlace(o.place);
+  $('q').value = o.v; // a company, place, category or status: search for it
+  fit(render());
+}
+$('q').addEventListener('focus', suggest);
+$('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('q')) closeSuggest(); }, 150));
+$('q').addEventListener('keydown', e => {
+  if ($('qres').hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const len = qopts.length + 1; // -1 (back in the box) and each option, wrapping around
+    qon = (qon + 1 + (e.key === 'ArrowDown' ? 1 : -1) + len) % len - 1;
+    $('qres').querySelectorAll('[role=option]').forEach((el, i) => { el.classList.toggle('on', i === qon); el.setAttribute('aria-selected', i === qon); });
+    if (qon >= 0) { $('q').setAttribute('aria-activedescendant', 'qo' + qon); $('qo' + qon).scrollIntoView({ block: 'nearest' }); }
+    else $('q').removeAttribute('aria-activedescendant');
+  } else if (e.key === 'Enter' && qon >= 0) { e.preventDefault(); pickSuggest(qon); }
+  else if (e.key === 'Escape') { e.stopPropagation(); closeSuggest(); }
+});
+$('qres').addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up and the box open until the tap lands
+$('qres').addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pickSuggest(+o.dataset.n); });
 $('tiers').onchange = () => fit(render());
 $('inview').onchange = () => render();
 map.on('moveend', () => { if ($('inview').checked) render(); });
@@ -1510,8 +1592,6 @@ function show(reply, again) {
   items.sort((a, b) => a.layer - b.layer || b.value - a.value || a.r['Name'].localeCompare(b.r['Name']));
   items.forEach((it, i) => { it.i = i; });
   if (shownItem) { const now = items.find(it => it.key === shownItem.key); now ? openDetail(now, true) : closeDetail(); }
-  const suggestions = new Set(items.flatMap(it => SUGGEST_FIELDS.map(f => String(it.r[f] || '').trim())).filter(Boolean));
-  $('suggest').innerHTML = [...suggestions].sort().map(s => `<option value="${esc(s)}">`).join('');
 
   // One checkbox per tier that has rows (e.g. the US sheet has no facilities or contractors).
   // Every tier starts ticked, so the map opens with all the pins. A link with ?tiers=0,2 (a shared view, or this page
