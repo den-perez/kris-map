@@ -738,6 +738,7 @@ L.Control.Gear = L.Control.extend({
 const gear = new L.Control.Gear().addTo(map);
 function showCard(id) { // one card at a time; showCard() closes both
   if (id === 'privcard') $('privcard').firstChild.textContent = PRIVACY;
+  if (id && narrow.matches) setPanel(false); // on phones the open list would cover the card
   for (const c of ['acct', 'privcard']) $(c).hidden = c !== id || !$(c).hidden;
   $('gearbtn').setAttribute('aria-expanded', !$('acct').hidden);
   document.querySelectorAll('.privbtn').forEach(b => b.setAttribute('aria-expanded', !$('privcard').hidden));
