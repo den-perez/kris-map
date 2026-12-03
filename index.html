@@ -74,11 +74,7 @@
   #all button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
   #all button:hover { text-decoration: underline; }
   #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  #addrow { padding: 4px 0 2px; }
-  #addbtn { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
-  #addbtn:hover { text-decoration: underline; }
   #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  @media (pointer: coarse) { #addbtn { font-size: 15px; padding: 8px 0; } }
   #count { color: #666; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee; font-variant-numeric: tabular-nums; }
   #list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
   #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
@@ -462,7 +458,7 @@ darkQuery.addEventListener('change', applyTheme);
   </select></label>
   <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
   </div>
-  <div id="addrow" hidden><button type="button" id="addbtn">+ Add project</button></div>
+  <span id="addrow" hidden><button type="button" id="addbtn">Add project</button> · </span><!-- moved into the gear menu (getData) -->
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -828,7 +824,8 @@ function editForm(it) {
 document.getElementById('addbtn').onclick = () => { // $ isn't defined yet at this point in the page
   if (editing && !confirm('Discard the changes you were making?')) return;
   if (!detail.hidden) closeDetail();
-  returnFocus = $('addbtn');
+  showCard(); // close the gear menu
+  returnFocus = $('gearbtn');
   detail.hidden = false;
   if (!narrow.matches) { if (panel.classList.contains('shut')) setShut(false); panel.inert = true; }
   editForm({ r: Object.fromEntries(['Name', ...FIELDS].map(f => [f, ''])), key: null });
@@ -1356,7 +1353,9 @@ async function getData(message, first) {
   }
   if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
   const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
-  $('acct').innerHTML = `<p><span id="age"></span>Signed in as ${esc(email)}</p><p class="acts3"><span id="adminlink" hidden><button type="button" id="adminbtn">Admin</button> · </span><button type="button" id="theme"></button> · <button type="button" id="signout">Sign out</button></p>`;
+  const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
+  $('acct').innerHTML = `<p><span id="age"></span>Signed in as ${esc(email)}</p><p class="acts3"><span id="adminlink" hidden><button type="button" id="adminbtn">Admin</button> · </span><span id="addslot"></span><button type="button" id="theme"></button> · <button type="button" id="signout">Sign out</button></p>`;
+  $('addslot').replaceWith(add);
   $('who').textContent = 'Confidential: internal use only.';
   $('who').hidden = false;
   $('gearbtn').parentNode.hidden = false;
