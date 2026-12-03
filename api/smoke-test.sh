@@ -63,4 +63,7 @@ check "contact bad email"   "$(curl -s -X POST -d '{"name":"Pat","email":"nope",
 check "contact needs text"  "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":" "}' "$C")" 'what you need'
 check "contact bot field"   "$(curl -s -X POST -d '{"name":"Bot","email":"b@x.com","message":"x","website":"spam"}' "$C")" '{"ok":true}'
 check "contact stored once" "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --command 'SELECT count(*) AS n FROM contact_requests' --json)" '"n": 1'
+MSG="localhost:$PORT/messages?company=demo&map=us"
+check "editor can't read messages" "$(curl -s -H "$ED" "$MSG")" 'not an admin'
+check "admin reads messages"       "$(curl -s -H "$AD" "$MSG")" '"name":"Pat"'
 exit $fail
