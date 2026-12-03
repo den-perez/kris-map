@@ -121,6 +121,8 @@
     #tiers .swatch { width: 12px; height: 12px; }
     #all button { font-size: 15px; padding: 8px 0; }
     #optbtn { min-height: 44px; margin-top: 0; font-size: 15px; }
+    #listtools { min-height: 44px; font-size: 15px; }
+    #listtools input { width: 18px; height: 18px; margin: 0; }
   }
 
   #status { position: absolute; z-index: 1000; left: 50%; bottom: 24px; transform: translateX(-50%);
@@ -186,8 +188,10 @@
   #sortrow { display: flex; align-items: center; gap: 6px; color: #666; font-size: 13px; padding-bottom: 6px; }
   #sort { flex: 1; font: inherit; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #sort:focus { outline: 2px solid #0288D1; outline-offset: 0; }
-  #listtools { display: flex; align-items: center; gap: 8px; color: #444; font-size: 13px; padding-bottom: 6px; }
-  #listtools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  /* Hide/Show filters and "Only what's on the map" share a row; it wraps when Show filters (N on) is long. */
+  #optrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; margin-top: 6px; }
+  #optrow #optbtn { margin-top: 0; }
+  #listtools { display: flex; align-items: center; gap: 6px; color: #444; font-size: 13px; cursor: pointer; }
   #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   #detail .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   #detail .fields .wide { grid-column: 1 / -1; }
@@ -448,7 +452,10 @@ darkQuery.addEventListener('change', applyTheme);
 <aside id="panel" aria-label="Projects">
   <select id="sheet" aria-label="Choose sheet"></select>
   <input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off" list="suggest"><datalist id="suggest"></datalist>
-  <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
+  <div id="optrow">
+    <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
+    <label id="listtools"><input type="checkbox" id="inview"> Only what's on the map</label>
+  </div>
   <div id="opts">
   <div id="filters"></div>
   <fieldset id="tiers" aria-label="Show tiers"><div id="all" hidden><button type="button" data-all="1">Select all</button><button type="button" data-all="">Deselect all</button></div></fieldset>
@@ -458,7 +465,6 @@ darkQuery.addEventListener('change', applyTheme);
     <option value="start">Start date</option>
     <option value="near">Nearest to me</option>
   </select></label>
-  <div id="listtools"><label><input type="checkbox" id="inview"> Only what's on the map</label></div>
   </div>
   <span id="addrow" hidden><button type="button" id="addbtn">Add project</button> · </span><!-- moved into the gear menu (getData) -->
   <div id="count" aria-live="polite"></div>
@@ -1182,7 +1188,7 @@ function render() {
   const [selAll, deselAll] = $('all').children;
   selAll.hidden = ticks === boxes.length;
   deselAll.hidden = ticks === 0;
-  filtersOn = picks.length + (ticks < boxes.length) + $('inview').checked;
+  filtersOn = picks.length + (ticks < boxes.length); // "Only what's on the map" stays in sight beside the button
   setFolded(panel.classList.contains('folded'));
   const narrowed = words.length || picks.length;
   // List order: the Sort dropdown. `items` is already tier-then-value; the others re-sort a copy.
