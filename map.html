@@ -171,6 +171,7 @@
   #signin img { display: block; margin: 0 auto 12px; border-radius: 12px; }
   #signin h1 { margin: 0 0 6px; font-size: 20px; }
   #signin p { margin: 0 0 18px; text-wrap: balance; }
+  #signin .demo { display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 600; color: #0277BD; }
   #signin .home { display: inline-block; margin-top: 14px; font-size: 13px; color: #0277BD; }
   #signin .legal { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #eee; font-size: 12px; color: #666; text-align: left; }
   /* Gear above the map's credits (bottom right): opens a card with the sign-in line, Theme and Sign out. Privacy, in the
@@ -316,7 +317,7 @@
   html.dark #signin .legal { border-top-color: #3B444B; }
   html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
   html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
-  html.dark .priv summary, html.dark #signin .home { color: #5CC2F5; }
+  html.dark .priv summary, html.dark #signin .home, html.dark #signin .demo { color: #5CC2F5; }
   html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
   html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
   html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
@@ -533,6 +534,7 @@ darkQuery.addEventListener('change', applyTheme);
     <h1 id="signin-title">Projects Map</h1>
     <p id="signin-msg"></p>
     <div id="gbtn"></div>
+    <a class="demo" href="?demo=1">See a demo with sample projects</a>
     <p class="legal">Confidential: for the sales team's internal use only. Please don't share project details outside the team.</p>
     <a class="home" href="/">← Back to TexDirt home</a>
     <details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>
@@ -568,6 +570,7 @@ const SHEETS = [
 ];
 
 const params = new URLSearchParams(location.search);
+const DEMO = params.get('demo') === '1'; // sample projects, no sign-in, nothing saved or sent anywhere
 const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
 // Settings that point the map elsewhere (?api=) work only on this computer: on the live site a crafted link
 // could send the visitor's sign-in to someone else's server.
@@ -588,7 +591,7 @@ const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStor
 const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'demo';
 const apiUrl = (path = '') => `${API}/projects${path}?company=${COMPANY}&map=${sheet[0]}`;
 const apiGet = ([, value]) => fetch(apiUrl(), { headers: { Authorization: 'Bearer ' + value } });
-const early = credential() && apiGet(credential());
+const early = !DEMO && credential() && apiGet(credential());
 // API column → the sheet column name the page shows.
 const API_COLS = { name: 'Name', record_type: 'Record Type', category: 'Category', tier: 'Tier / Priority', status: 'Status',
   zone: 'Zone', address: 'Address', start_date: 'Start Date', end_date: 'End Date', general_contractor: 'General Contractor',
@@ -607,6 +610,31 @@ function apiMaps(maps) {
   $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
   document.title = `${sheet[1]} Projects Map`;
 }
+// Demo (?demo=1): made-up projects around Texas so people can try the map without signing in. Same column names as the sheet.
+const DEMO_ROWS = [
+  ['Gulf Coast Chip Fabrication Campus', 'Project', 'Manufacturing', 'Tier 1', 'Under construction', 'Houston', '4100 Bayport Industrial Blvd, Pasadena, TX', 'Mar 2026', 'Dec 2028', 'Lone Star Builders', '2.4B', 'Site-work and utilities package out for bid. 180 acres.', 29.6578, -95.1488],
+  ['Trinity River Data Center', 'Project', 'Data Centers', 'Tier 1', 'Planning', 'Dallas–Fort Worth', '2800 S Belt Line Rd, Irving, TX', 'Feb 2027', 'Jun 2029', 'Prairie Mechanical Group', '1.1B', 'Mass grading and underground duct bank. GC selected, subs open.', 32.7889, -96.9738],
+  ['Hill Country Regional Medical Center', 'Project', 'Healthcare', 'Tier 2', 'Bidding', 'Austin', '1200 Ranch Rd 620 S, Lakeway, TX', 'Jan 2027', 'Aug 2028', 'Bluebonnet Construction', '640M', 'Phase 1: 240 beds. Earthwork bid due next quarter.', 30.3547, -97.9936],
+  ['Port of Corpus Logistics Terminal', 'Project', 'Industrial & Logistics', 'Tier 2', 'Under construction', 'Corpus Christi', '5300 Joe Fulton International Trade Corridor, Corpus Christi, TX', 'Sep 2026', 'Oct 2027', 'Coastal Heavy Civil', '520M', 'Paving and stormwater underway.', 27.8179, -97.4616],
+  ['Permian Solar and Storage Park', 'Project', 'Power & Energy', 'Tier 2', 'Planning', 'West Texas', 'FM 1788, Andrews, TX', 'Apr 2027', 'Mar 2028', 'Mesa Energy Constructors', '510M', 'Access roads, trenching and pile pads across 2,400 acres.', 32.3187, -102.5457],
+  ['Riverwalk District Mixed-Use Tower', 'Project', 'Mixed Use', 'Tier 3', 'Planning', 'San Antonio', '300 E Houston St, San Antonio, TX', 'Jun 2027', 'Sep 2029', 'Alamo City Development', '320M', 'Deep excavation and shoring for 3 below-grade levels.', 29.4260, -98.4861],
+  ['North Texas Distribution Center', 'Project', 'Industrial & Logistics', 'Tier 3', 'Bidding', 'Dallas–Fort Worth', '1900 Alliance Gateway, Fort Worth, TX', 'Nov 2026', 'Jul 2027', 'Red River Contractors', '210M', '1.2M sq ft tilt-wall. Site package open.', 32.9890, -97.3170],
+  ['Lakeside Unified High School', 'Project', 'Education', 'Tier 3', 'Under construction', 'Houston', '9100 Fry Rd, Cypress, TX', 'Jul 2026', 'Jul 2027', 'Gulf States Builders', '165M', 'Site-work substantially complete.', 29.9690, -95.6980],
+  ['Capital City Water Treatment Expansion', 'Project', 'Water & Utilities', 'Tier 3', 'Planning', 'Austin', '6800 Burleson Rd, Austin, TX', 'Mar 2027', 'Dec 2028', 'Clearwater Civil', '140M', 'Large-diameter pipe and basin excavation.', 30.1910, -97.7390],
+  ['Rio Grande Valley Transit Hub', 'Project', 'Transportation', 'Tier 4', 'Planning', 'Rio Grande Valley', '1100 S Expressway 83, McAllen, TX', 'Aug 2027', 'Nov 2028', '', '85M', 'Early design. No GC yet.', 26.1920, -98.2300],
+  ['Cedar Park Recycling Facility', 'Project', 'Materials / waste / recycling', 'Tier 4', 'Bidding', 'Austin', '1500 Cypress Creek Rd, Cedar Park, TX', 'Dec 2026', 'Oct 2027', 'Bluebonnet Construction', '48M', '', 30.5300, -97.8200],
+  ['Amarillo Municipal Courthouse Annex', 'Project', 'Government & Civic', 'Tier 4', 'Completed', 'Panhandle', '500 S Buchanan St, Amarillo, TX', 'Jan 2025', 'Sep 2026', 'Panhandle Builders', '36M', 'Finished on schedule.', 35.2040, -101.8460],
+  ['Sample Refinery Services (facility)', 'Facility Account', 'Power & Energy', '', 'Active', 'Houston', '2400 Texas Ave, Texas City, TX', '', '', '', '', 'Recurring turnaround work. Ask for the plant manager.', 29.3838, -94.9027],
+  ['Sample Logistics Park (facility)', 'Facility Account', 'Industrial & Logistics', '', 'Active', 'Dallas–Fort Worth', '7500 Great Southwest Pkwy, Grand Prairie, TX', '', '', '', '', 'Yard expansion planned for 2027.', 32.7270, -97.0390],
+  ['Lone Star Builders', 'Contractor', 'General contractor', '', 'Active', 'Houston', '1 Greenway Plaza, Houston, TX', '', '', '', '', 'Sample contractor. Contact details are made up.', 29.7335, -95.4310],
+  ['Bluebonnet Construction', 'Contractor', 'General contractor', '', 'Active', 'Austin', '100 Congress Ave, Austin, TX', '', '', '', '', 'Sample contractor. Contact details are made up.', 30.2640, -97.7430],
+];
+const demoReply = () => ({ updated: 0, canEdit: false, canAdmin: false, rows: DEMO_ROWS.map((r, i) => {
+  const o = { id: i + 1, updated_at: '' };
+  ['Name', 'Record Type', 'Category', 'Tier / Priority', 'Status', 'Zone', 'Address', 'Start Date', 'End Date', 'General Contractor', 'Project Value', 'Notes', 'Lat', 'Lng']
+    .forEach((k, j) => { o[k] = r[j]; });
+  return o;
+}) });
 const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
@@ -1533,26 +1561,11 @@ async function signIn(message) {
   });
 }
 
-async function getData(message, first) {
-  let req = first && early; // the request already started at the top of the page
-  if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
-  const res = await req;
-  const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
-  if (data?.error) {
-    localStorage.removeItem(TOKEN);
-    forgetSaved();
-    if (savedReply) { location.reload(); return new Promise(() => {}); } // take the saved copy off the screen too
-    if (data.error === 'not allowed') {
-      window.google?.accounts.id.disableAutoSelect(); // let them pick another account instead of looping
-      return getData(`${data.email} doesn't have access to the ${sheet[1]} map. Ask the map's owner to add it, or sign in with another account.`);
-    }
-    return getData('Please sign in again.');
-  }
-  if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
-  const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
+// The gear menu. `email` is null in the demo.
+function buildAccount(email) {
   const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
   $('acct').innerHTML = `<div class="acts3"><button type="button" id="homebtn">TexDirt home</button><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
-    `<button type="button" id="theme"></button><button type="button" id="signout">Sign out</button></div><p class="who2"><span id="age"></span>Signed in as ${esc(email)}</p>`;
+    `<button type="button" id="theme"></button><button type="button" id="signout">${email ? 'Sign out' : 'Exit demo'}</button></div><p class="who2"><span id="age"></span>${email ? `Signed in as ${esc(email)}` : 'Demo: made-up sample projects.'}</p>`;
   $('addslot').replaceWith(add);
   $('who').textContent = 'Confidential: internal use only.';
   $('who').hidden = false;
@@ -1569,7 +1582,29 @@ async function getData(message, first) {
   showTheme();
   $('homebtn').onclick = () => { location.href = '/'; };
   $('adminbtn').onclick = openAdmin;
-  $('signout').onclick = () => { localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
+  $('signout').onclick = () => {
+    if (!email) { location.href = location.pathname; return; } localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
+}
+
+async function getData(message, first) {
+  if (DEMO) { buildAccount(null); return demoReply(); }
+  let req = first && early; // the request already started at the top of the page
+  if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
+  const res = await req;
+  const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
+  if (data?.error) {
+    localStorage.removeItem(TOKEN);
+    forgetSaved();
+    if (savedReply) { location.reload(); return new Promise(() => {}); } // take the saved copy off the screen too
+    if (data.error === 'not allowed') {
+      window.google?.accounts.id.disableAutoSelect(); // let them pick another account instead of looping
+      return getData(`${data.email} doesn't have access to the ${sheet[1]} map. Ask the map's owner to add it, or sign in with another account.`);
+    }
+    return getData('Please sign in again.');
+  }
+  if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
+  const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
+  buildAccount(email);
   return apiReply(data);
 }
 
@@ -1732,6 +1767,7 @@ if (savedReply) show(savedReply);
 // A fresh reply from the sheet: mark what changed, keep a copy on this device, and show it.
 // `again`: after an edit from this page, so the map is already showing an older copy.
 function use(reply, again) {
+  if (DEMO) { show(reply, false); $('who').textContent = 'Demo: made-up sample projects.'; return; } // nothing saved on this device
   if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin; // every load: show() is skipped when nothing changed
   if (reply?.canAdmin) checkInbox();
   let before = null;
