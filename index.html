@@ -82,6 +82,14 @@
   </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mockmap" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+<rect width="600" height="400" fill="#EAEFEA"/><rect x="20" y="30" width="150" height="90" rx="4" fill="#DDE6DD"/><rect x="380" y="200" width="190" height="130" rx="4" fill="#DDE6DD"/><rect x="60" y="230" width="120" height="110" rx="4" fill="#E3E9E3"/>
+<path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
+<g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
+<circle cx="120" cy="90" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle cx="210" cy="250" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="330" cy="160" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="90" cy="300" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle cx="420" cy="310" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="500" cy="120" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="250" cy="60" r="9" fill="#E69F00" stroke="#fff" stroke-width="2.5"/><circle cx="380" cy="60" r="9" fill="#009E73" stroke="#fff" stroke-width="2.5"/><circle cx="40" cy="170" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/><circle cx="560" cy="250" r="9" fill="#D55E00" stroke="#fff" stroke-width="2.5"/><circle cx="300" cy="330" r="9" fill="#0072B2" stroke="#fff" stroke-width="2.5"/>
+<circle cx="470" cy="215" r="17" fill="#fff" stroke="#455A64" stroke-width="3"/><text x="470" y="221" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#263238">12</text>
+</symbol></svg>
   <div class="min-h-screen bg-white" data-sd-id="1">
     <!-- Navigation -->
     <nav class="sticky top-0 z-50 bg-white border-b border-[#ddd] h-[60px] md:h-[72px]" data-sd-id="2">
@@ -121,24 +129,7 @@
         
         <!-- Map Mockup -->
         <div class="relative bg-slate-100 rounded-lg overflow-hidden border border-[#ccc] shadow-xl aspect-[4/3]" data-sd-id="22">
-          <!-- Mock Map Background -->
-          <div class="absolute inset-0 bg-[#f8f9fa] grid grid-cols-12 grid-rows-8 opacity-50" data-sd-id="23">
-            <div class="col-span-12 row-span-12 border border-[#eee]" data-sd-id="24"></div>
-          </div>
-          
-          <!-- Mock Pins -->
-          <div class="absolute top-1/4 left-1/3 animate-bounce" style="animation-duration: 2s;" data-sd-id="25">
-            <div class="map-pin bg-[#D55E00]" data-sd-id="26"></div>
-          </div>
-          <div class="absolute top-1/2 left-2/3" data-sd-id="27">
-            <div class="map-pin bg-[#E69F00]" data-sd-id="28"></div>
-          </div>
-          <div class="absolute bottom-1/3 left-1/4" data-sd-id="29">
-            <div class="map-pin bg-[#009E73]" data-sd-id="30"></div>
-          </div>
-          <div class="absolute top-1/3 right-1/4" data-sd-id="31">
-            <div class="map-pin bg-[#0072B2]" data-sd-id="32"></div>
-          </div>
+          <svg class="absolute inset-0 w-full h-full" role="img" aria-label="Map of project pins in four value-tier colors"><use href="#mockmap"/></svg>
 
           <!-- Project Detail Card Overlay -->
           <div class="absolute top-6 right-6 w-72 bg-white shadow-2xl rounded border border-[#ddd] p-4 z-10" data-sd-id="33">
@@ -195,8 +186,8 @@
               Visualize the landscape of Texas construction. Tiers are color-coded from $100M up to $1B+ so you can prioritize the projects that move the needle for your business.
             </p>
           </div>
-          <div class="md:w-1/2 bg-[#f0f0f0] rounded-xl aspect-video flex items-center justify-center border border-[#ddd]" data-sd-id="63">
-            <img src="logo.png" alt="Feature map" class="opacity-20 grayscale max-w-[200px]" data-sd-id="64">
+          <div class="md:w-1/2 relative overflow-hidden rounded-xl aspect-video border border-[#ddd]" data-sd-id="63">
+            <svg class="absolute inset-0 w-full h-full" role="img" aria-label="Map of project pins in four value-tier colors"><use href="#mockmap"/></svg>
           </div>
         </div>
 
@@ -316,7 +307,7 @@
     <footer class="py-12 px-4 border-t border-[#ddd]" data-sd-id="131">
       <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8" data-sd-id="132">
         <div class="flex flex-col gap-4" data-sd-id="133">
-          <img src="logo.png" alt="TexDirt Logo" class="h-10 w-auto" data-sd-id="134">
+          <img src="logo.png" alt="TexDirt Logo" class="h-16 w-auto self-start" data-sd-id="134">
           <p class="text-[12px] text-[#666]" data-sd-id="135">© 2026 TexDirt. All rights reserved.</p>
         </div>
       </div>
