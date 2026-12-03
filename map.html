@@ -59,7 +59,11 @@
   #optbtn .material-symbols-outlined { font-size: 20px; transform: rotate(180deg); transition: transform .15s ease-out; }
   #panel.folded #optbtn .material-symbols-outlined { transform: none; }
   #panel.folded #opts { display: none; }
-  #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #homelink { margin-top: 10px; align-self: flex-start; font-size: 13px; color: #0277BD; text-decoration: none; }
+  #homelink:hover { text-decoration: underline; }
+  #homelink:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; }
+  @media (pointer: coarse) { #homelink { min-height: 44px; display: inline-flex; align-items: center; margin-top: 0; font-size: 15px; } }
+  #sheet { margin-top: 8px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #q { width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
   /* Search suggestions as you type, grouped: Projects, Companies, Locations, Categories, Status, then a place lookup. */
   #qwrap { position: relative; }
@@ -171,6 +175,7 @@
   #signin img { display: block; margin: 0 auto 12px; border-radius: 12px; }
   #signin h1 { margin: 0 0 6px; font-size: 20px; }
   #signin p { margin: 0 0 18px; text-wrap: balance; }
+  #signin .home { display: inline-block; margin-top: 14px; font-size: 13px; color: #0277BD; }
   #signin .legal { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #eee; font-size: 12px; color: #666; text-align: left; }
   /* Gear above the map's credits (bottom right): opens a card with the sign-in line, Theme and Sign out. Privacy, in the
      credits beside Leaflet, opens the privacy note in the same spot. */
@@ -312,7 +317,7 @@
   html.dark #signin .legal { border-top-color: #3B444B; }
   html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
   html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
-  html.dark .priv summary { color: #5CC2F5; }
+  html.dark .priv summary, html.dark #homelink, html.dark #signin .home { color: #5CC2F5; }
   html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
   html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
   html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
@@ -483,6 +488,7 @@ darkQuery.addEventListener('change', applyTheme);
 <body>
 <h1 class="sr-only">Projects map</h1>
 <aside id="panel" aria-label="Projects">
+  <a id="homelink" href="/">← TexDirt home</a>
   <select id="sheet" aria-label="Choose sheet"></select>
   <div id="qwrap"><input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off"
     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div id="qres" role="listbox" aria-label="Search suggestions" hidden></div></div>
@@ -520,6 +526,7 @@ darkQuery.addEventListener('change', applyTheme);
     <p id="signin-msg"></p>
     <div id="gbtn"></div>
     <p class="legal">Confidential: for the sales team's internal use only. Please don't share project details outside the team.</p>
+    <a class="home" href="/">← Back to TexDirt home</a>
     <details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>
   </div>
 </div>
