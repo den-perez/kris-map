@@ -4,7 +4,9 @@ A live map of construction projects. Each time the page opens it asks the sheet'
 
 **Map:** https://texdirt.com/ (formerly https://den-perez.github.io/kris-map/, which now redirects here)
 
-**Publishing a change to the website:** texdirt.com is the `texdirt` Worker on Kris's Cloudflare account, which serves the files in this folder. After merging into `main`, run `CLOUDFLARE_ACCOUNT_ID=03100d746ee571e508eb0d08bb00db4b npx wrangler deploy` from the repo's top folder (settings in `wrangler.toml`). Only the files listed in `.assetsignore` go up, so add any new page or image there. The projects API (`api.texdirt.com`) deploys separately from `api/`.
+**Publishing a change to the website:** texdirt.com is the `texdirt` Worker on Kris's Cloudflare account, which serves the files in this folder. It deploys itself: Cloudflare watches `main` (Worker **texdirt → Settings → Builds**) and runs `npx wrangler deploy` from the repo's top folder about a minute after each merge. Each build shows under the Worker's **Deployments**. The settings are in `wrangler.toml`. Only the files listed in `.assetsignore` go up, so add any new page or image there. To deploy by hand instead, run `CLOUDFLARE_ACCOUNT_ID=03100d746ee571e508eb0d08bb00db4b npx wrangler deploy` from the top folder of an up-to-date `main`.
+
+**Publishing a change to the projects API** (`api.texdirt.com`) is still by hand, from `api/`: `npx wrangler deploy --env test` for the test copy (`test-api.texdirt.com`) first, then `npx wrangler deploy` for the live one. See `api/wrangler.toml`.
 
 ## Using the map
 
