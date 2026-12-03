@@ -1,10 +1,10 @@
 // Lets the map open with no signal: keeps the page, its map code and icons, and map tiles already viewed.
 // The sheet's data and sign-in never go through here (the page keeps its own saved copy of the data).
 // After changing a file this caches forever (icons, manifest), bump APP so phones fetch it again.
-const APP = 'app-v1', TILES = 'tiles-v1', MAX_TILES = 1000; // roughly 30 MB of tiles at most
+const APP = 'app-v2', TILES = 'tiles-v1', MAX_TILES = 1000; // roughly 30 MB of tiles at most
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(['./', 'manifest.webmanifest', 'icon-192.png', 'favicon-32.png'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
