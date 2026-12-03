@@ -60,6 +60,12 @@
   #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #q { margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
   #q:focus, #sheet:focus { outline: 2px solid #0288D1; outline-offset: 0; }
+  /* On phones (either way up), and on desktop while the panel is hidden, the map picker sits in the map's top-left corner (placeSheet). */
+  .mapsheet #sheet { margin: 0; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
+  .mapsheet[hidden] { display: none; }
+  @media (pointer: fine) { .mapsheet #sheet { font-size: 14px; } } /* the map sets 12px; touch screens keep 16px */
+  #panel > #q:first-child { margin-top: 12px; }
+  @media (max-width: 700px) { .mapsheet #sheet { min-height: 40px; padding: 6px 10px; } }
   #tiers { border: 0; padding: 8px 0 4px; display: grid; gap: 2px; }
   #tiers label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
   #tiers .n { margin-left: auto; color: #666; font-variant-numeric: tabular-nums; }
@@ -1056,7 +1062,20 @@ function setShut(shut) {
   localStorage.setItem('panelShut', shut ? '1' : '');
   panel.inert = shut && !narrow.matches; // keep Tab out of the hidden panel
   labelTab();
+  placeSheet();
 }
+// The map picker: on phones (either way up) and while the desktop panel is hidden, in the map's top-left corner;
+// otherwise at the top of the panel. A phone on its side is wider than 700px but under 500px tall with a touch screen.
+const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+const sheetBox = L.control({ position: 'topleft' });
+sheetBox.onAdd = () => { const d = L.DomUtil.create('div', 'mapsheet'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+sheetBox.addTo(map);
+function placeSheet() {
+  const onMap = phone.matches || panel.classList.contains('shut'), box = sheetBox.getContainer();
+  if (onMap) box.appendChild($('sheet')); else panel.insertBefore($('sheet'), $('q'));
+  box.hidden = !onMap;
+}
+phone.addEventListener('change', placeSheet);
 tab.onclick = () => narrow.matches ? setPanel(!panel.classList.contains('open')) : setShut(!panel.classList.contains('shut'));
 narrow.addEventListener('change', () => setShut(panel.classList.contains('shut')));
 setShut(!!localStorage.getItem('panelShut'));
