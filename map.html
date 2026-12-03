@@ -247,6 +247,9 @@
   @media (pointer: coarse) { #q, #sheet, #filters select, #detail form input, #detail form textarea { font-size: 16px; } }
   .locate { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px;
     background: #fff; color: #333; cursor: pointer; }
+  .locate { position: relative; }
+  .nbadge { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #C62828; color: #fff; font: 700 11px/16px system-ui, sans-serif; text-align: center; pointer-events: none; }
+  #adminbtn .nbadge { position: static; display: inline-block; margin-left: 8px; vertical-align: 1px; }
   .locate:hover { background: #f4f4f4; }
   .locate:focus-visible { outline: 2px solid #0288D1; }
   .locate .material-symbols-outlined { font-size: 19px; }
@@ -1011,6 +1014,30 @@ async function adminDo(method, body, msg) {
     people.disabled = false;
   }
 }
+// New contact-form messages (admins): counted against the newest one this device has opened, shown as a badge on the gear and the Admin link.
+const SEEN = 'msgSeen';
+let newMsgs = 0;
+function paintInbox() {
+  const gear = $('gearbtn'), adm = $('adminbtn');
+  if (gear) {
+    gear.querySelector('.nbadge')?.remove();
+    if (newMsgs) gear.insertAdjacentHTML('beforeend', `<span class="nbadge" aria-hidden="true">${newMsgs}</span>`);
+    gear.setAttribute('aria-label', 'Account and settings' + (newMsgs ? ` (${newMsgs} new ${newMsgs === 1 ? 'message' : 'messages'})` : ''));
+  }
+  if (adm) adm.innerHTML = 'Admin' + (newMsgs ? `<span class="nbadge" aria-label=", ${newMsgs} new">${newMsgs}</span>` : '');
+}
+async function checkInbox() {
+  try {
+    const cred = credential();
+    if (!cred) return;
+    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const out = await res.json();
+    if (!out.messages) return;
+    const seen = Number(localStorage.getItem(SEEN)) || 0;
+    newMsgs = out.messages.filter(x => x.id > seen).length;
+    paintInbox();
+  } catch (e) { /* no badge is fine */ }
+}
 async function loadMessages() {
   const m = admin.querySelector('.msgs .msg'), list = admin.querySelector('.inbox');
   m.textContent = 'Loading messages…'; m.classList.remove('err'); list.innerHTML = '';
@@ -1023,6 +1050,8 @@ async function loadMessages() {
     list.innerHTML = out.messages.map(x => `<li><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
       (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span><p>${esc(x.message)}</p></li>`).join('');
     m.textContent = out.messages.length ? '' : 'No messages yet.';
+    if (out.messages.length) { try { localStorage.setItem(SEEN, out.messages[0].id); } catch (e) {} }
+    newMsgs = 0; paintInbox();
   } catch (err) { m.textContent = err.message; m.classList.add('err'); }
 }
 function openAdmin() {
@@ -1528,6 +1557,7 @@ async function getData(message, first) {
   $('who').textContent = 'Confidential: internal use only.';
   $('who').hidden = false;
   $('gearbtn').parentNode.hidden = false;
+  paintInbox();
   // Theme button: Auto → Light → Dark. The label names the current setting.
   const THEMES = ['', 'light', 'dark'], NAMES = { '': 'Auto', light: 'Light', dark: 'Dark' };
   const showTheme = () => { $('theme').textContent = 'Theme: ' + NAMES[localStorage.getItem('theme') || '']; };
@@ -1703,6 +1733,7 @@ if (savedReply) show(savedReply);
 // `again`: after an edit from this page, so the map is already showing an older copy.
 function use(reply, again) {
   if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin; // every load: show() is skipped when nothing changed
+  if (reply?.canAdmin) checkInbox();
   let before = null;
   try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
   noteChanges(before, rowsOf(reply));
