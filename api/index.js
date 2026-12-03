@@ -8,6 +8,7 @@
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
 // Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
+// Every 5 minutes (crons in wrangler.toml) projects that have an address but no map position get one: see placeProjects.
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
 const KEY = /^[a-z0-9-]{1,32}$/;
@@ -120,7 +121,64 @@ export default {
     }
     return reply({ error: 'bad request' }, 405);
   },
+  async scheduled(event, env, ctx) { ctx.waitUntil(placeProjects(env)); },
 };
+
+// Projects that reach the database without a map position (an import, say; the map's own form always sets one) are
+// looked up on OpenStreetMap from their address. The run stops after ~20 s and 40 lookups, within a scheduled
+// Worker's limits, and waits a second between lookups as OpenStreetMap asks; the next run carries on.
+// A project no lookup can place keeps that address in geocode_failed, so it isn't tried again until the address changes.
+// Placing one sets updated_at, so the next map load shows it, and logs an update with no user (user_id NULL).
+const PLACE_SECONDS = 20, PLACE_LOOKUPS = 40;
+async function placeProjects(env) {
+  const start = Date.now();
+  let lookups = 0;
+  const { results } = await env.DB.prepare(`SELECT id, company_id, address, updated_at FROM projects
+    WHERE (lat IS NULL OR lng IS NULL) AND deleted_at IS NULL AND trim(coalesce(address, '')) != ''
+    AND address IS NOT geocode_failed ORDER BY id LIMIT 25`).all();
+  for (const p of results) {
+    let hit = null;
+    for (const q of placeQueries(p.address)) {
+      if (Date.now() - start > PLACE_SECONDS * 1000 || lookups >= PLACE_LOOKUPS) return;
+      if (lookups++) await new Promise(r => setTimeout(r, 1100));
+      hit = await lookUp(q);
+      if (hit === undefined) return; // OpenStreetMap is down or refusing: leave everything for the next run
+      if (hit) break;
+    }
+    if (hit) {
+      await env.DB.batch([
+        env.DB.prepare(`UPDATE projects SET lat = ?, lng = ?, geocode_failed = NULL, updated_at = ${NOW}
+          WHERE id = ? AND updated_at = ?`).bind(hit.lat, hit.lng, p.id, p.updated_at),
+        env.DB.prepare(`INSERT INTO project_changes (project_id, company_id, user_id, action, changes)
+          SELECT ?, ?, NULL, 'update', ? WHERE changes() > 0`)
+          .bind(p.id, p.company_id, JSON.stringify({ lat: [null, hit.lat], lng: [null, hit.lng] })),
+      ]);
+    } else { // checked every way: mark it, without touching updated_at (nothing on the map changes)
+      await env.DB.prepare('UPDATE projects SET geocode_failed = address WHERE id = ? AND updated_at = ?')
+        .bind(p.id, p.updated_at).run();
+    }
+  }
+}
+// What to ask OpenStreetMap, most exact first. Imported addresses carry notes and site names, e.g.
+// "Harald (BearKat Wind B), Glasscock County, TX (approximate)": try it without the notes in brackets, then drop the
+// leading parts one at a time ("Glasscock County, TX"), down to the town or county and state.
+function placeQueries(address) {
+  const plain = address.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const parts = plain.split(',').map(s => s.trim()).filter(Boolean);
+  const out = [plain];
+  for (let i = 1; i <= parts.length - 2; i++) out.push(parts.slice(i).join(', '));
+  return [...new Set(out)].filter(q => q.length > 2);
+}
+// {lat, lng} for the best match, null for no match, undefined when OpenStreetMap couldn't answer.
+async function lookUp(q) {
+  try {
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=' +
+      encodeURIComponent(q), { headers: { 'User-Agent': 'texdirt-projects-map/1.0 (https://texdirt.com)' } });
+    if (!res.ok) return undefined;
+    const [hit] = await res.json();
+    return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+  } catch (e) { return undefined; }
+}
 
 // Who can open the company's maps (admins only). Access is per company, so it covers every map.
 //   GET    /members                     → {me, members:[{email, role}]}
