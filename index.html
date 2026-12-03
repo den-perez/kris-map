@@ -72,6 +72,7 @@
 
     .topo { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='%2316324F' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"); background-size: 600px 400px; }
     .tile { transition: border-color .2s ease-out, background-color .2s ease-out; }
+    .topo-dark { background-image: radial-gradient(circle at 80% 20%, rgba(255,255,255,.16) 0 70px, transparent 71px), radial-gradient(circle at 15% 90%, rgba(255,255,255,.1) 0 50px, transparent 51px); }
     .tile:hover { border-color: #E8742C; background-color: #FDEBDD; }
 
     /* Hero sequence: text rises, pins drop one by one, then the card slides in. */
@@ -310,10 +311,22 @@
           <p class="text-[#666]" data-sd-id="107">TexDirt is the daily essential for contractors who need current project data to keep their pipeline full.</p>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4" data-sd-id="108">
-          <div class="tile p-6 border border-[#ddd] rounded-lg text-center font-semibold" data-sd-id="109">Excavation Teams</div>
-          <div class="tile p-6 border border-[#ddd] rounded-lg text-center font-semibold" data-sd-id="110">Concrete Crews</div>
-          <div class="tile p-6 border border-[#ddd] rounded-lg text-center font-semibold" data-sd-id="111">Utility Contractors</div>
-          <div class="tile p-6 border border-[#ddd] rounded-lg text-center font-semibold" data-sd-id="112">GCs Seeking Subs</div>
+          <div class="tile border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#16324F"><iconify-icon icon="material-symbols:front-loader" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4">Excavation Teams</div>
+          </div>
+          <div class="tile border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#00795A"><iconify-icon icon="material-symbols:foundation" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4">Concrete Crews</div>
+          </div>
+          <div class="tile border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#0072B2"><iconify-icon icon="material-symbols:plumbing" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4">Utility Contractors</div>
+          </div>
+          <div class="tile border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#E8742C"><iconify-icon icon="material-symbols:engineering" style="color:#0E2236;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4">GCs Seeking Subs</div>
+          </div>
         </div>
       </div>
     </section>
