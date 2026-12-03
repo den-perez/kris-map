@@ -159,24 +159,37 @@ async function placeProjects(env) {
     }
   }
 }
-// What to ask OpenStreetMap, most exact first. Imported addresses carry notes and site names, e.g.
-// "Harald (BearKat Wind B), Glasscock County, TX (approximate)": try it without the notes in brackets, then drop the
-// leading parts one at a time ("Glasscock County, TX"), down to the town or county and state.
-// TxDOT-style road words OpenStreetMap doesn't know are dropped too: travel direction ("Nb", "SB", "E/B") and
-// service road ("Svrd", "Svc Rd"), so "3443 Ed Bluestein Blvd Nb, Austin" finds the street, not just Austin.
-const ROAD_NOISE = /\b(?:[NSEW]\/?B|Svrd|Svc Rd)\b\.?/gi;
+// What to ask OpenStreetMap, most exact first: search texts, or {postalcode} for a ZIP code's area. Imported addresses
+// carry notes and site names, e.g. "Harald (BearKat Wind B), Glasscock County, TX (approximate)": try it without the notes
+// in brackets, then drop the leading parts one at a time ("Glasscock County, TX"), down to the town or county and state.
+// Just before that last one comes the address's ZIP code on its own, which pins a city address to its part of town
+// (a search for "Austin, TX 78753" ignores the ZIP and answers with downtown Austin).
+// TxDOT-style road words OpenStreetMap doesn't know are dropped or spelled out: travel direction ("Nb", "SB", "E/B"),
+// service road ("Svrd", "Svc Rd"), "IH 35" (Interstate 35), "SH 130" (State Highway 130) and "US 183 Hwy" (US 183).
+const ROAD_WORDS = [
+  [/\b(?:[NSEW]\/?B|Svrd|Svc Rd)\b\.?/gi, ''],
+  [/\bI\.?H\.?[\s-]*(\d+)\b/gi, 'Interstate $1'],
+  [/\bS\.?H\.?[\s-]*(\d+)\b/gi, 'State Highway $1'],
+  [/\b(US[\s-]*\d+)\s+(?:Hwy|Highway)\b\.?/gi, '$1'],
+];
 function placeQueries(address) {
-  const plain = address.replace(/\s*\([^)]*\)/g, '').replace(ROAD_NOISE, '').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
+  let plain = address.replace(/\s*\([^)]*\)/g, '');
+  for (const [words, spelled] of ROAD_WORDS) plain = plain.replace(words, spelled);
+  plain = plain.replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim();
   const parts = plain.split(',').map(s => s.trim()).filter(Boolean);
   const out = [plain];
   for (let i = 1; i <= parts.length - 2; i++) out.push(parts.slice(i).join(', '));
-  return [...new Set(out)].filter(q => q.length > 2);
+  const zip = /\b(\d{5})(?:-\d{4})?\s*$/.exec(parts[parts.length - 1] || '');
+  if (zip && out.length > 1) out.splice(out.length - 1, 0, { postalcode: zip[1] });
+  const seen = new Set();
+  return out.filter(q => { const k = JSON.stringify(q); return !seen.has(k) && seen.add(k) && (typeof q !== 'string' || q.length > 2); });
 }
 // {lat, lng} for the best match, null for no match, undefined when OpenStreetMap couldn't answer.
 async function lookUp(q) {
+  const ask = typeof q === 'string' ? 'countrycodes=us&q=' + encodeURIComponent(q) : 'country=us&postalcode=' + q.postalcode;
   try {
-    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=' +
-      encodeURIComponent(q), { headers: { 'User-Agent': 'texdirt-projects-map/1.0 (https://texdirt.com)' } });
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&' + ask,
+      { headers: { 'User-Agent': 'texdirt-projects-map/1.0 (https://texdirt.com)' } });
     if (!res.ok) return undefined;
     const [hit] = await res.json();
     return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
