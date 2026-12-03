@@ -459,6 +459,16 @@
   #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   #admin .users button { color: #C62828; }
   #admin .close { font-weight: 600; }
+  #admin .msgs { border-top: 1px solid #ddd; }
+  #admin .inbox { list-style: none; padding: 0; margin: 4px 0 12px; }
+  #admin .inbox li { padding: 10px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  #admin .inbox .who { font-weight: 600; }
+  #admin .inbox .when, #admin .inbox .co { color: #666; font-size: 12px; }
+  #admin .inbox a { color: #0277BD; }
+  html.dark #admin .inbox a { color: #5CC2F5; }
+  #admin .inbox p { margin: 4px 0 0; white-space: pre-wrap; }
+  html.dark #admin .msgs, html.dark #admin .inbox li { border-color: #3B444B; }
+  html.dark #admin .inbox .when, html.dark #admin .inbox .co { color: #A7B0B7; }
   #admin .hint { color: #666; font-size: 12px; margin: 0; }
   #admin button:focus-visible, #admin select:focus-visible, #admin input:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
   @media (pointer: coarse) { #admin .add input[type=email], #admin select { font-size: 16px; } #admin .save, #admin .close, #admin .users button, #admin select { min-height: 44px; } }
@@ -539,6 +549,11 @@ darkQuery.addEventListener('change', applyTheme);
       <ul class="users"></ul>
       <p class="hint">Access covers every map. People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
     </fieldset>
+    <section class="people msgs">
+      <h3>Messages from the contact form</h3>
+      <p class="msg" aria-live="polite"></p>
+      <ul class="inbox"></ul>
+    </section>
   </div>
 </dialog>
 <script>
@@ -996,10 +1011,25 @@ async function adminDo(method, body, msg) {
     people.disabled = false;
   }
 }
+async function loadMessages() {
+  const m = admin.querySelector('.msgs .msg'), list = admin.querySelector('.inbox');
+  m.textContent = 'Loading messages…'; m.classList.remove('err'); list.innerHTML = '';
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const out = await res.json();
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
+    list.innerHTML = out.messages.map(x => `<li><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
+      (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span><p>${esc(x.message)}</p></li>`).join('');
+    m.textContent = out.messages.length ? '' : 'No messages yet.';
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); }
+}
 function openAdmin() {
   $('admin-title').textContent = 'Admin · People';
   admin.showModal();
   adminDo('GET', null, 'Loading people…');
+  loadMessages();
 }
 admin.querySelector('.close').onclick = () => admin.close();
 addForm.onsubmit = async ev => {

@@ -5,6 +5,7 @@
 //   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
 //   POST   /contact  body {name, email, company?, message}  → {ok:true}   public (the landing page's contact form), saved in contact_requests
+//   GET    /messages        → {messages:[…]}  contact-form messages, admin only
 //   GET / POST / DELETE /members                        who has access: admin only, see members() below
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
@@ -26,7 +27,7 @@ export default {
     const url = new URL(req.url), p = url.searchParams;
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members'].includes(route) || extra !== undefined || (route === 'members' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -39,6 +40,7 @@ export default {
       .bind(email, p.get('company'), p.get('map')).first();
     if (!me) return reply({ error: 'not allowed', email }, 403);
     if (route === 'members') return members(req, env, me, email);
+    if (route === 'messages') return messages(req, env, me);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -226,6 +228,15 @@ async function members(req, env, me, myEmail) {
   const { results } = await env.DB.prepare(`SELECT u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id
     WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
   return reply({ me: myEmail, members: results });
+}
+
+// The landing page's contact form messages, newest first (admins only, last 100).
+//   GET /messages → {messages:[{id, name, email, company, message, created_at}]}
+async function messages(req, env, me) {
+  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
+  const { results } = await env.DB.prepare('SELECT id, name, email, company, message, created_at FROM contact_requests ORDER BY id DESC LIMIT 100').all();
+  return reply({ messages: results });
 }
 
 // Keeps only known fields, checked: text ≤ 2000 chars (blank → null), value_usd a whole number, lat/lng on the globe.
