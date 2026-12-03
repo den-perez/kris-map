@@ -165,11 +165,18 @@
   .mcard[hidden] { display: none; }
   .mcard button, .privbtn { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
   .mcard p { margin: 0; text-wrap: pretty; }
-  .mcard .acts3 { margin-top: 6px; }
+  /* The gear card is a menu: one item per line, then the sign-in line at the bottom. */
+  #acct { width: auto; min-width: 200px; max-width: min(300px, calc(100vw - 32px)); padding: 6px 0; }
+  #acct .acts3 { display: grid; }
+  #acct .acts3 > div[hidden] { display: none; }
+  #acct .acts3 button { display: block; width: 100%; padding: 7px 14px; text-align: left; text-decoration: none; }
+  #acct .acts3 button:hover, #acct .acts3 button:focus-visible { background: #F1F5F8; text-decoration: underline; }
+  #acct #age { display: block; }
+  #acct .who2 { margin-top: 4px; padding: 8px 14px 4px; border-top: 1px solid #eee; color: #666; font-size: 12px; }
   .gear { position: relative; }
   .gear .leaflet-bar[hidden] { display: none; }
   .privbtn { font-size: inherit; }
-  @media (pointer: coarse) { .mcard .acts3 button { padding: 8px 0; } }
+  @media (pointer: coarse) { #acct .acts3 button { min-height: 44px; font-size: 15px; } }
   .priv { font-size: 12px; color: #666; text-align: left; margin-top: 8px; }
   .priv summary { cursor: pointer; color: #0277BD; text-decoration: underline; width: max-content; }
   .priv p { margin: 6px 0 0; line-height: 1.45; text-wrap: pretty; }
@@ -288,6 +295,8 @@
   html.dark .priv summary { color: #5CC2F5; }
   html.dark .mcard { background: #1E2327; color: #C9CED3; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
   html.dark .mcard button, html.dark .privbtn { color: #5CC2F5; }
+  html.dark #acct .acts3 button:hover, html.dark #acct .acts3 button:focus-visible { background: #2A3238; }
+  html.dark #acct .who2 { border-top-color: #2E353A; color: #A7B0B7; }
   html.dark #list button { border-bottom-color: #2A3035; }
   html.dark #list button:hover,
   html.dark #list button.hot,
@@ -466,7 +475,7 @@ darkQuery.addEventListener('change', applyTheme);
     <option value="near">Nearest to me</option>
   </select></label>
   </div>
-  <span id="addrow" hidden><button type="button" id="addbtn">Add project</button> · </span><!-- moved into the gear menu (getData) -->
+  <div id="addrow" hidden><button type="button" id="addbtn">Add project</button></div><!-- moved into the gear menu (getData) -->
   <div id="count" aria-live="polite"></div>
   <ol id="list"></ol>
   <div id="who" hidden></div>
@@ -1361,7 +1370,8 @@ async function getData(message, first) {
   if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
   const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
   const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
-  $('acct').innerHTML = `<p><span id="age"></span>Signed in as ${esc(email)}</p><p class="acts3"><span id="adminlink" hidden><button type="button" id="adminbtn">Admin</button> · </span><span id="addslot"></span><button type="button" id="theme"></button> · <button type="button" id="signout">Sign out</button></p>`;
+  $('acct').innerHTML = `<div class="acts3"><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
+    `<button type="button" id="theme"></button><button type="button" id="signout">Sign out</button></div><p class="who2"><span id="age"></span>Signed in as ${esc(email)}</p>`;
   $('addslot').replaceWith(add);
   $('who').textContent = 'Confidential: internal use only.';
   $('who').hidden = false;
@@ -1384,7 +1394,7 @@ async function getData(message, first) {
 function showAge(updated) {
   if (!$('age')) return; // the saved copy is drawn before the sign-in line exists
   const mins = Math.floor((Date.now() - updated) / 60000);
-  $('age').textContent = `Data as of ${mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. `;
+  $('age').textContent = `Data as of ${mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 // The last copy of this sheet's data stays on the device, so a signed-in visitor sees the map at once; the sheet's
