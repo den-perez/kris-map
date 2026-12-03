@@ -588,7 +588,7 @@ const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStor
   : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
 // The web app takes a few seconds to answer, so a signed-in visitor's request starts now, while the map scripts load.
 // ?api= points at a local copy of the API (npx wrangler dev in api/), honored only on this computer.
-const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'demo';
+const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'texdirt';
 const apiUrl = (path = '') => `${API}/projects${path}?company=${COMPANY}&map=${sheet[0]}`;
 const apiGet = ([, value]) => fetch(apiUrl(), { headers: { Authorization: 'Bearer ' + value } });
 const early = !DEMO && credential() && apiGet(credential());

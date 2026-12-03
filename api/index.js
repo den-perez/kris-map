@@ -13,6 +13,7 @@
 // Every minute (crons in wrangler.toml) projects that have an address but no map position get one: see placeProjects.
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
+const OWNER = 'texdirt'; // the company whose admins read the contact form's messages (they belong to TexDirt, not to any customer)
 const KEY = /^[a-z0-9-]{1,32}$/;
 const TEXT = ['name', 'record_type', 'category', 'tier', 'status', 'zone', 'address', 'start_date', 'end_date',
   'general_contractor', 'notes'];
@@ -34,7 +35,7 @@ export default {
     const pass = cred.split('.').length === 2 ? await readPass(cred, env) : null;
     const email = pass ? pass.e : await verifiedEmail(cred);
     if (!email) return reply({ error: 'signin' }, 401);
-    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id
+    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
       JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?`)
       .bind(email, p.get('company'), p.get('map')).first();
@@ -230,10 +231,10 @@ async function members(req, env, me, myEmail) {
   return reply({ me: myEmail, members: results });
 }
 
-// The landing page's contact form messages, newest first (admins only, last 100).
+// The landing page's contact form messages, newest first (admins of the OWNER company only, last 100).
 //   GET /messages → {messages:[{id, name, email, company, message, created_at}]}
 async function messages(req, env, me) {
-  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  if (me.role !== 'admin' || me.slug !== OWNER) return reply({ error: 'not an admin' }, 403);
   if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
   const { results } = await env.DB.prepare('SELECT id, name, email, company, message, created_at FROM contact_requests ORDER BY id DESC LIMIT 100').all();
   return reply({ messages: results });

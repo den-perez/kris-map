@@ -10,8 +10,7 @@
   <meta property="og:url" content="https://texdirt.com/">
   <script>if (location.search) location.replace('map' + location.search); // old links like /?sheet=us</script>
   <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('hero-tall');</script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" integrity="sha384-ZBvlAMcOinSpqbKp+h0PpJxrDWCO8veRjvEhIc+Wg2Um8ZUKrbyNtJChA7FhNtCF" crossorigin="anonymous"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
@@ -151,6 +150,7 @@
     .cf-input[aria-invalid=true] { border-color: #C62828; }
     #cf-submit:disabled { opacity: .6; cursor: default; }
   </style>
+  <link rel="stylesheet" href="tailwind.css"> <!-- built from this page's classes: npx tailwindcss@3.4.17 -i in.css -o tailwind.css --minify, in.css = the three @tailwind lines -->
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mockmap" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
