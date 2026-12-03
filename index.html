@@ -419,7 +419,8 @@ document.querySelectorAll('.pinlayer').forEach(layer => {
     io.unobserve(e.target);
     (e.target.dataset.reveal ? [e.target] : [...e.target.querySelectorAll(':scope > [data-reveal=wipe]')]).forEach(done);
   }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
-  all('[data-reveal]').forEach(el => io.observe(el.dataset.reveal === 'wipe' ? el.parentElement : el));
+  // Watching starts at the first scroll, so nothing animates while the page loads.
+  addEventListener('scroll', () => all('[data-reveal]').forEach(el => io.observe(el.dataset.reveal === 'wipe' ? el.parentElement : el)), { once: true, passive: true });
   const feat = document.getElementById('features');
   let tick = false;
   addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; feat.style.setProperty('--py', feat.getBoundingClientRect().top * .25 + 'px'); }); }, { passive: true });
