@@ -9,6 +9,7 @@
   <meta property="og:image" content="https://texdirt.com/og-image.png">
   <meta property="og:url" content="https://texdirt.com/">
   <script>if (location.search) location.replace('map' + location.search); // old links like /?sheet=us</script>
+  <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('hero-tall');</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
   <style>
@@ -135,6 +136,10 @@
     .anim [data-reveal=blur] { filter: blur(8px); transform: translateX(-20px); }
     .anim [data-reveal=zoom] { transform: scale(.94); }
     .topo { background-position: 0 var(--py, 0px); }
+    /* Hero fills the first screen at load, then eases down to its natural height on the first scroll (script at the bottom). */
+    .hero-tall #hero { min-height: calc(100svh - 60px); display: flex; flex-direction: column; justify-content: center; transition: min-height .9s cubic-bezier(.16,1,.3,1); }
+    .hero-tall #hero > div { width: 100%; }
+    @media (min-width: 768px) { .hero-tall #hero { min-height: calc(100svh - 72px); } }
   </style>
 </head>
 <body>
@@ -168,7 +173,7 @@
     </nav>
 
     <!-- Hero Section -->
-    <section class="bg-[#16324F] pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
+    <section id="hero" class="bg-[#16324F] pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center" data-sd-id="15">
         <div class="max-w-xl" data-sd-id="16">
           <h1 class="rise text-4xl md:text-5xl font-bold tracking-tight text-white mb-6 leading-[1.15]" style="--d:0ms" data-sd-id="17">
@@ -419,6 +424,16 @@ document.querySelectorAll('.pinlayer').forEach(layer => {
     io.unobserve(e.target);
     (e.target.dataset.reveal ? [e.target] : [...e.target.querySelectorAll(':scope > [data-reveal=wipe]')]).forEach(done);
   }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
+  // Hero: measure its natural height, then ease down to it; drop the tall layout when done.
+  addEventListener('scroll', () => {
+    const hero = document.getElementById('hero'), root = document.documentElement;
+    if (!root.classList.contains('hero-tall')) return;
+    hero.style.transition = 'none'; hero.style.minHeight = '0';
+    const natural = hero.offsetHeight;
+    hero.style.minHeight = ''; hero.offsetHeight; hero.style.transition = '';
+    hero.style.minHeight = natural + 'px';
+    setTimeout(() => { root.classList.remove('hero-tall'); hero.style.minHeight = ''; }, 1000);
+  }, { once: true, passive: true });
   // Watching starts at the first scroll, so nothing animates while the page loads.
   addEventListener('scroll', () => all('[data-reveal]').forEach(el => io.observe(el.dataset.reveal === 'wipe' ? el.parentElement : el)), { once: true, passive: true });
   const feat = document.getElementById('features');
