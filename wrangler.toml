@@ -1,0 +1,17 @@
+# The website, texdirt.com: the files in this folder, served by the "texdirt" Worker on Kris's Cloudflare account.
+# Deploy from this folder: CLOUDFLARE_ACCOUNT_ID=03100d746ee571e508eb0d08bb00db4b npx wrangler deploy
+# Only the files listed in .assetsignore are uploaded; the rest of the repo (docs, api/, worker/) stays off the site.
+# The projects API is a separate Worker: see api/wrangler.toml.
+name = "texdirt"
+compatibility_date = "2026-11-29"
+workers_dev = true
+routes = [
+  { pattern = "texdirt.com", custom_domain = true },
+  { pattern = "www.texdirt.com", custom_domain = true },
+]
+
+[assets]
+directory = "."
+
+[observability]
+enabled = true

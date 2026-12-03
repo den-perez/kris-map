@@ -4,6 +4,8 @@ A live map of construction projects. Each time the page opens it asks the sheet'
 
 **Map:** https://texdirt.com/ (formerly https://den-perez.github.io/kris-map/, which now redirects here)
 
+**Publishing a change to the website:** texdirt.com is the `texdirt` Worker on Kris's Cloudflare account, which serves the files in this folder. After merging into `main`, run `CLOUDFLARE_ACCOUNT_ID=03100d746ee571e508eb0d08bb00db4b npx wrangler deploy` from the repo's top folder (settings in `wrangler.toml`). Only the files listed in `.assetsignore` go up, so add any new page or image there. The projects API (`api.texdirt.com`) deploys separately from `api/`.
+
 ## Using the map
 
 The panel on the left (the **List** button on phones) has:
