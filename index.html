@@ -369,6 +369,7 @@
     .acts .go, .acts .star { min-height: 44px; }
     .acts2 button { padding: 12px 0; }
     #status { z-index: 1002; } /* messages like "Address copied." show above the sheet */
+    #detail:not([hidden]) ~ #status.note { display: none; } /* ...but a standing note would block it */
     #panel { z-index: 1003; } /* ...but the open list covers them, like the panel does on desktop (the sign-in box, later in the page, still covers it) */
   }
   html.dark #detail { background: #1E2327; border-color: #3B444B; }
@@ -676,16 +677,16 @@ L.control.zoom({ position: 'topright' }).addTo(map);
 // Also used by "Sort: Nearest to me". `here` is the viewer's last known position.
 let me, here;
 function whereAmI() {
-  if (!navigator.geolocation) { status.textContent = "This browser can't share your location."; return Promise.reject(new Error('no location')); }
-  status.textContent = 'Finding your location…';
+  if (!navigator.geolocation) { say("This browser can't share your location."); return Promise.reject(new Error('no location')); }
+  say('Finding your location…');
   return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(p => {
     here = L.latLng(p.coords.latitude, p.coords.longitude);
     me = me || L.circleMarker(here, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })
       .bindTooltip('You are here').addTo(map);
     me.setLatLng(here);
-    status.textContent = '';
+    say('');
     resolve(here);
-  }, e => { status.textContent = 'Could not get your location. Allow location access for this site and try again.'; reject(e); },
+  }, e => { say('Could not get your location. Allow location access for this site and try again.'); reject(e); },
   { enableHighAccuracy: true, timeout: 15000 }));
 }
 function locate() {
@@ -735,10 +736,13 @@ setBasemap(localStorage.getItem('basemap') === 'satellite');
 
 // Share button: the phone's share sheet where there is one, otherwise copy the link. The link holds the
 // current search, filters and tiers, never the sign-in.
+// A note (like the count of projects with no map position) stays up, so on a phone the project sheet covers it;
+// short messages like "Address copied." still show above the sheet.
+function say(text, note = false) { status.textContent = text; status.classList.toggle('note', note); }
 function flash(msg) {
-  const before = status.textContent;
-  status.textContent = msg;
-  setTimeout(() => { if (status.textContent === msg) status.textContent = before; }, 2500);
+  const before = status.textContent, wasNote = status.classList.contains('note');
+  say(msg);
+  setTimeout(() => { if (status.textContent === msg) say(before, wasNote); }, 2500);
 }
 // Popups stop clicks from bubbling, so the Copy address button is wired up each time one opens.
 async function copyText(text, done) {
@@ -1215,7 +1219,7 @@ async function findPlace(q) {
     render();
     const [south, north, west, east] = hit.boundingbox.map(Number);
     map.fitBounds([[south, west], [north, east]], { maxZoom: 15 });
-    status.textContent = '';
+    say('');
   } catch (err) { flash("Couldn't look up places right now."); }
 }
 $('filters').onchange = () => fit(render());
@@ -1263,8 +1267,8 @@ let gotToken;
 async function signIn(message) {
   await gsiReady;
   return new Promise(resolve => {
-    gotToken = t => { status.textContent = 'Loading sheet…'; resolve(t); };
-    status.textContent = '';
+    gotToken = t => { say('Loading sheet…'); resolve(t); };
+    say('');
     $('signin-title').textContent = document.title;
     $('signin').querySelector('.privtext').textContent = PRIVACY;
     $('signin-msg').textContent = message;
@@ -1389,7 +1393,7 @@ function show(reply, again) {
   $('addrow').hidden = !canEdit;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
-    status.textContent = 'The sheet returned no projects. Check its Master tab has an Address column.';
+    say('The sheet returned no projects. Check its Master tab has an Address column.');
     return;
   }
   if (again) { cluster.clearLayers(); legend?.remove(); $('tiers').querySelectorAll('label').forEach(l => l.remove()); }
@@ -1465,7 +1469,7 @@ function show(reply, again) {
     // On a phone an empty map gives no clue what to do, so open the panel with the tier boxes.
     if (!shown.length && narrow.matches) setPanel(true);
   }
-  status.textContent = missing ? `${missing} of ${data.length} projects have no map position yet. Edit each one and give it a full address.` : '';
+  say(missing ? `${missing} of ${data.length} projects have no map position yet. Edit each one and give it a full address.` : '', true);
 }
 
 if (savedReply) show(savedReply);
@@ -1488,9 +1492,9 @@ getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
   .then(reply => use(reply, false))
   // A web app error comes back as an HTML page, so res.json() lands here too.
   .catch(err => {
-    if (savedReply) { status.textContent = "Couldn't reach the database, so this is the copy saved on this device."; return; }
-    status.textContent = err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
-      : "Couldn't load the projects. Check your connection and reload the page.";
+    if (savedReply) { say("Couldn't reach the database, so this is the copy saved on this device."); return; }
+    say(err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
+      : "Couldn't load the projects. Check your connection and reload the page.");
   });
 </script>
 </body>
