@@ -11,3 +11,5 @@ CREATE INDEX projects_unplaced ON projects(id) WHERE lat IS NULL OR lng IS NULL;
 CREATE TABLE project_changes (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE, user_id INTEGER REFERENCES users(id), action TEXT NOT NULL CHECK (action IN ('create', 'update', 'delete', 'restore')), changes TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX project_changes_by_project ON project_changes(project_id, at);
 CREATE TABLE stars (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, starred_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, project_id));
+-- Added 2026-12-03: messages from the landing page's contact form (POST /contact).
+CREATE TABLE contact_requests (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, company TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));

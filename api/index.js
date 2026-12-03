@@ -4,6 +4,7 @@
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
 //   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
+//   POST   /contact  body {name, email, company?, message}  → {ok:true}   public (the landing page's contact form), saved in contact_requests
 //   GET / POST / DELETE /members                        who has access: admin only, see members() below
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
@@ -23,6 +24,7 @@ export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url), p = url.searchParams;
+    if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
     if (!['projects', 'members'].includes(route) || extra !== undefined || (route === 'members' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
@@ -244,6 +246,25 @@ function clean(body) {
     out[k] = v;
   }
   return out;
+}
+
+// Public contact form. A hidden 'website' field catches bots (they fill it, we pretend it worked); at most 30 saved an hour in all, so a flood can't fill the database.
+// shortcut: no per-visitor limit, add one (or Turnstile) if the global cap is ever hit by spam.
+async function contact(req, env) {
+  if (req.method !== 'POST') return reply({ error: 'not found' }, 404);
+  let b = null;
+  try { b = JSON.parse(await req.text()); } catch (e) {}
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return reply({ error: 'bad body' }, 400);
+  if (b.website) return reply({ ok: true });
+  const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const name = str(b.name, 100), email = str(b.email, 200), company = str(b.company, 150), message = str(b.message, 2000);
+  if (!name) return reply({ error: 'Please enter your name.' }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'Please enter a valid email address.' }, 400);
+  if (!message) return reply({ error: 'Please tell us what you need.' }, 400);
+  const { n } = await env.DB.prepare("SELECT count(*) AS n FROM contact_requests WHERE created_at > datetime('now', '-1 hour')").first();
+  if (n >= 30) return reply({ error: 'Too many messages right now. Please try again later.' }, 429);
+  await env.DB.prepare('INSERT INTO contact_requests (name, email, company, message) VALUES (?, ?, ?, ?)').bind(name, email, company, message).run();
+  return reply({ ok: true });
 }
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',
