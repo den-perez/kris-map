@@ -188,7 +188,7 @@
   #sortrow { display: flex; align-items: center; gap: 6px; color: #666; font-size: 13px; padding-bottom: 6px; }
   #sort { flex: 1; font: inherit; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #sort:focus { outline: 2px solid #0288D1; outline-offset: 0; }
-  /* Hide/Show filters and "Only what's on the map" share a row; it wraps when Show filters (N on) is long. */
+  /* Hide/Show filters and "In view only" share a row (it wraps only if Show filters (N on) gets very long). */
   #optrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; margin-top: 6px; }
   #optrow #optbtn { margin-top: 0; }
   #listtools { display: flex; align-items: center; gap: 6px; color: #444; font-size: 13px; cursor: pointer; }
@@ -454,7 +454,7 @@ darkQuery.addEventListener('change', applyTheme);
   <input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off" list="suggest"><datalist id="suggest"></datalist>
   <div id="optrow">
     <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
-    <label id="listtools"><input type="checkbox" id="inview"> Only what's on the map</label>
+    <label id="listtools" title="List only the projects in the part of the map on screen"><input type="checkbox" id="inview"> In view only</label>
   </div>
   <div id="opts">
   <div id="filters"></div>
@@ -1188,7 +1188,7 @@ function render() {
   const [selAll, deselAll] = $('all').children;
   selAll.hidden = ticks === boxes.length;
   deselAll.hidden = ticks === 0;
-  filtersOn = picks.length + (ticks < boxes.length); // "Only what's on the map" stays in sight beside the button
+  filtersOn = picks.length + (ticks < boxes.length); // "In view only" stays in sight beside the button
   setFolded(panel.classList.contains('folded'));
   const narrowed = words.length || picks.length;
   // List order: the Sort dropdown. `items` is already tier-then-value; the others re-sort a copy.
@@ -1198,7 +1198,7 @@ function render() {
     : sort === 'start' ? [...shown].sort((a, b) => when(a.r['Start Date']) - when(b.r['Start Date']) || a.i - b.i)
     : sort === 'near' && here ? [...shown].sort((a, b) => miles(a) - miles(b))
     : shown;
-  // "Only what's on the map": the list follows the map as it moves; the pins still show every match.
+  // "In view only": the list follows the map as it moves; the pins still show every match.
   const inView = $('inview').checked;
   if (inView) { const box = map.getBounds(); listed = listed.filter(it => box.contains(it.marker.getLatLng())); }
   const total = listed.reduce((sum, it) => sum + it.value, 0); // total Project Value of what's listed
