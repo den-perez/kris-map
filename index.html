@@ -88,8 +88,7 @@
   /* Yellow dot on pins of projects that are new or changed in the last 30 days. */
   .badge { position: absolute; top: -6px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #FFD600; border: 2px solid #263238; }
   #list .more { padding: 10px 12px; color: #666; font-size: 13px; }
-  #toggle { display: none; }
-  /* Desktop: a tab on the panel's edge slides the panel away for a full-width map. */
+  /* A tab on the panel's edge slides the panel away for a full-width map (on phones, the panel slides over the map). */
   #shut { position: fixed; z-index: 1001; top: 50%; transform: translateY(-50%); left: 340px; width: 32px; height: 72px; display: grid; place-items: center;
     padding: 0; border: 1px solid #ddd; border-left: 0; border-radius: 0 6px 6px 0; background: #fff; color: #444; cursor: pointer;
     box-shadow: 1px 1px 3px rgba(0,0,0,.15); transition: left .2s cubic-bezier(.2, .8, .2, 1); }
@@ -106,10 +105,11 @@
       transition: transform .2s cubic-bezier(.2, .8, .2, 1); box-shadow: 2px 0 8px rgba(0,0,0,.2); }
     #panel.open { transform: none; }
     #panel.shut { margin-left: 0; }
-    #shut { display: none; }
-    #toggle { display: block; position: fixed; z-index: 1002; top: 10px; left: 10px; font: inherit; font-weight: 600;
-      padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-    #panel.open + #toggle { left: auto; right: 8px; top: auto; bottom: 32px; } /* clear of the zoom buttons */
+    /* The tab rides the panel's edge: at the screen's left when closed, beside the panel when open. */
+    #panel ~ #shut { left: 0; }
+    #panel.open ~ #shut { left: min(calc(100vw - 72px), 340px); }
+    #panel ~ #shut .material-symbols-outlined { transform: rotate(180deg); }
+    #panel.open ~ #shut .material-symbols-outlined { transform: none; }
     /* Bigger tap targets for the tier filters. */
     #tiers { gap: 0; }
     #tiers label { min-height: 40px; gap: 10px; font-size: 15px; }
@@ -225,8 +225,8 @@
     .basemap { height: 44px; padding: 0 12px; font-size: 13px; }
   }
   @media (prefers-reduced-motion: no-preference) { /* a small press on the solid buttons */
-    .basemap, .locate, #detail form .save, #toggle { transition: transform .1s ease-out; }
-    .basemap:active, .locate:active, #detail form .save:active:not(:disabled), #toggle:active { transform: scale(.96); } }
+    .basemap, .locate, #detail form .save { transition: transform .1s ease-out; }
+    .basemap:active, .locate:active, #detail form .save:active:not(:disabled) { transform: scale(.96); } }
   @media (pointer: coarse) { #list button.lstar { width: 44px; height: 44px; top: 2px; right: 0; } #list button[data-i] { padding-right: 48px; } }
   /* Full-screen phones (Add to Home Screen, landscape): keep controls clear of the notch and the home bar. */
   .leaflet-top { top: env(safe-area-inset-top); }
@@ -235,10 +235,6 @@
   .leaflet-right { right: env(safe-area-inset-right); }
   #panel { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #status { bottom: calc(24px + env(safe-area-inset-bottom)); }
-  @media (max-width: 700px) {
-    #toggle { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); }
-    #panel.open + #toggle { top: auto; left: auto; right: calc(8px + env(safe-area-inset-right)); bottom: calc(32px + env(safe-area-inset-bottom)); }
-  }
 
   /* Dark mode follows the phone or computer setting unless the footer's Theme button picks one (html gets class "dark"). Pins and cluster bubbles keep their colors; the street map is
      inverted and dimmed (satellite stays as it is). Text pairs are 4.5:1 or better on these surfaces. */
@@ -306,7 +302,6 @@
   html.dark #sheet:focus,
   html.dark #sort:focus,
   html.dark #filters select:focus { outline-color: #5CC2F5; }
-  html.dark #toggle,
   html.dark #shut,
   html.dark #status,
   html.dark #signin .card,
@@ -450,7 +445,6 @@ darkQuery.addEventListener('change', applyTheme);
   <ol id="list"></ol>
   <div id="who" hidden></div>
 </aside>
-<button id="toggle" type="button" aria-controls="panel" aria-expanded="false">List</button>
 <button id="shut" type="button" aria-controls="panel"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
 <section id="detail" hidden aria-labelledby="dname">
   <button type="button" class="grab" aria-label="Show all details" aria-expanded="false"><span></span></button>
@@ -532,7 +526,6 @@ function apiMaps(maps) {
   apiNames(names); // the switcher, title and phone button were drawn with the old names
   $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
   document.title = `${sheet[1]} Projects Map`;
-  labelToggle(panel.classList.contains('open'));
 }
 const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
@@ -873,7 +866,7 @@ L.Control.Share = L.Control.extend({
 new L.Control.Share().addTo(map);
 
 const $ = id => document.getElementById(id);
-const status = $('status'), panel = $('panel'), toggle = $('toggle');
+const status = $('status'), panel = $('panel'), tab = $('shut');
 // Admin page (admins; the API checks again on every request): who can open the maps, as viewer, editor or admin.
 const admin = $('admin'), people = admin.querySelector('.people'), addForm = admin.querySelector('.add');
 const ROLES = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
@@ -932,15 +925,20 @@ $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? '
 // Starts clean: tier numbers and filter values from one sheet don't carry over to another.
 $('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.target.value }); };
 
-// Small screens: the panel slides over the map.
+// Small screens: the panel slides over the map, opened and closed by the edge tab (setShut is the desktop version).
 const narrow = matchMedia('(max-width: 700px)');
 function setPanel(open) {
   if (open) closeDetail(); // the list drawer replaces a project's bottom sheet
-  panel.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); labelToggle(open); }
-// Closed, the phone button names the sheet that's showing; it still opens the list.
-const labelToggle = open => { toggle.textContent = open ? 'Map' : sheet[1]; toggle.ariaLabel = open ? 'Map' : `${sheet[1]} list`; };
-labelToggle(false);
-toggle.onclick = () => setPanel(!panel.classList.contains('open'));
+  panel.classList.toggle('open', open);
+  labelTab();
+}
+// The tab's label follows whichever state applies on this screen size.
+function labelTab() {
+  const open = narrow.matches ? panel.classList.contains('open') : !panel.classList.contains('shut');
+  tab.setAttribute('aria-expanded', open);
+  tab.setAttribute('aria-label', open ? 'Hide the project list' : 'Show the project list');
+  tab.title = tab.getAttribute('aria-label');
+}
 // Project details (pins and list rows open them): over the side panel on desktop, with Back returning to the list;
 // on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
 const detail = $('detail'), grab = detail.querySelector('.grab');
@@ -983,7 +981,8 @@ function openDetail(it, refresh) { // refresh: the same project's rows were relo
   setFull(false);
   detail.hidden = false;
   detail.scrollTop = 0;
-  if (narrow.matches) { // keep the pin in view above the sheet
+  if (narrow.matches) { // the sheet replaces the list drawer; keep the pin in view above the sheet
+    setPanel(false);
     const p = map.latLngToContainerPoint(it.marker.getLatLng()), size = map.getSize();
     map.panBy([p.x - size.x / 2, p.y - size.y * .3], { animate: !calm });
   } else {
@@ -1040,19 +1039,20 @@ grab.addEventListener('pointerup', e => {
   swiped = true;
   if (dy < 0) setFull(true); else if (detail.classList.contains('full')) setFull(false); else closeDetail();
 });
-map.on('click', () => { if (!editing) closeDetail(); }); // a stray tap mustn't lose an edit in progress
+map.on('click', () => {
+  if (narrow.matches) setPanel(false); // on phones a tap on the map beside the open list puts the list away
+  if (!editing) closeDetail(); // a stray tap mustn't lose an edit in progress
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') editing ? stopEditing() : closeDetail(); });
-// Desktop: the edge tab hides the panel (remembered). Phones ignore it and keep their List/Map button.
+// Desktop: the edge tab hides the panel (remembered). On phones the same tab opens and closes the list drawer.
 function setShut(shut) {
   if (shut) closeDetail();
   panel.classList.toggle('shut', shut);
   localStorage.setItem('panelShut', shut ? '1' : '');
   panel.inert = shut && !narrow.matches; // keep Tab out of the hidden panel
-  $('shut').setAttribute('aria-expanded', !shut);
-  $('shut').setAttribute('aria-label', shut ? 'Show the project list' : 'Hide the project list');
-  $('shut').title = $('shut').getAttribute('aria-label');
+  labelTab();
 }
-$('shut').onclick = () => setShut(!panel.classList.contains('shut'));
+tab.onclick = () => narrow.matches ? setPanel(!panel.classList.contains('open')) : setShut(!panel.classList.contains('shut'));
 narrow.addEventListener('change', () => setShut(panel.classList.contains('shut')));
 setShut(!!localStorage.getItem('panelShut'));
 new ResizeObserver(() => map.invalidateSize()).observe($('map')); // the map fills the room the panel leaves
