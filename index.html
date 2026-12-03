@@ -35,8 +35,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="">
-<!-- Only the icons in ICONS below are downloaded, plus my_location (locate button), star (star toggles), expand_more (filter fold) and chevron_left (panel tab), close (details sheet), settings (account menu). Keep this list in sync with ICONS (alphabetical). -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,chevron_left,church,circle,close,construction,corporate_fare,directions_bus,dns,engineering,expand_more,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,settings,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
+<!-- Only the icons in ICONS below are downloaded, plus my_location (locate button), star (star toggles), expand_more (filter fold) and chevron_left (panel tab), close (details sheet), settings (account menu), bubble_chart (grouping toggle). Keep this list in sync with ICONS (alphabetical). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,bubble_chart,chevron_left,church,circle,close,construction,corporate_fare,directions_bus,dns,engineering,expand_more,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,settings,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
 <style>
   html, body { height: 100%; margin: 0; }
   /* Pinned to the screen edges like #detail, so the map always fills the screen: with height: 100% alone, iPhone
@@ -192,6 +192,8 @@
   #acct #age { display: block; }
   #acct .who2 { margin-top: 4px; padding: 8px 14px 4px; border-top: 1px solid #eee; color: #666; font-size: 12px; }
   .gear { position: relative; }
+  #clusterbtn[aria-pressed="false"] { color: #9AA3AA; } /* grouping off: the icon greys out */
+  html.dark #clusterbtn[aria-pressed="false"] { color: #6B747B; }
   .gear .leaflet-bar[hidden] { display: none; }
   .privbtn { font-size: inherit; }
   @media (pointer: coarse) { #acct .acts3 button { min-height: 44px; font-size: 15px; } }
@@ -1186,7 +1188,35 @@ function normalize(r) {
 }
 
 // Nearby pins merge into numbered bubbles that split apart as you zoom in; pins at one spot fan out on click.
-const cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true, animate: !calm }).addTo(map);
+// The button above the gear turns the grouping off (remembered on this device): every pin shows on its own, except
+// pins at the very same spot, which still share a numbered bubble that fans out on click.
+const clusterOpts = on => ({ maxClusterRadius: on ? 50 : 1, chunkedLoading: true, animate: !calm });
+let clustered = localStorage.getItem('clusters') !== 'off';
+let cluster = L.markerClusterGroup(clusterOpts(clustered)).addTo(map);
+function setClustered(on) {
+  clustered = on;
+  if (on) localStorage.removeItem('clusters'); else localStorage.setItem('clusters', 'off');
+  const pins = cluster.getLayers(); // the radius is fixed when the group is built, so build a new one with the same pins
+  map.removeLayer(cluster);
+  cluster = L.markerClusterGroup(clusterOpts(on)).addTo(map);
+  cluster.addLayers(pins);
+  hovered = null;
+  const b = document.getElementById('clusterbtn');
+  b.setAttribute('aria-pressed', on);
+  b.title = on ? 'Show every pin on its own' : 'Group nearby pins';
+}
+L.Control.Clusters = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = `<button type="button" class="locate" id="clusterbtn" aria-label="Group nearby pins" aria-pressed="${clustered}" ` +
+      `title="${clustered ? 'Show every pin on its own' : 'Group nearby pins'}"><span class="material-symbols-outlined" aria-hidden="true">bubble_chart</span></button>`;
+    L.DomEvent.disableClickPropagation(bar);
+    bar.firstChild.onclick = () => setClustered(!clustered);
+    return bar;
+  },
+});
+new L.Control.Clusters().addTo(map); // added after the gear, so it sits on top of it
 let items = []; // { r, key, marker, layer, text, mark, value }
 
 // Show only pins and list rows that are in a checked tier, pass every dropdown and contain every search word.
