@@ -59,11 +59,7 @@
   #optbtn .material-symbols-outlined { font-size: 20px; transform: rotate(180deg); transition: transform .15s ease-out; }
   #panel.folded #optbtn .material-symbols-outlined { transform: none; }
   #panel.folded #opts { display: none; }
-  #homelink { margin-top: 10px; align-self: flex-start; font-size: 13px; color: #0277BD; text-decoration: none; }
-  #homelink:hover { text-decoration: underline; }
-  #homelink:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; }
-  @media (pointer: coarse) { #homelink { min-height: 44px; display: inline-flex; align-items: center; margin-top: 0; font-size: 15px; } }
-  #sheet { margin-top: 8px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
   #q { width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
   /* Search suggestions as you type, grouped: Projects, Companies, Locations, Categories, Status, then a place lookup. */
   #qwrap { position: relative; }
@@ -317,7 +313,7 @@
   html.dark #signin .legal { border-top-color: #3B444B; }
   html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
   html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
-  html.dark .priv summary, html.dark #homelink, html.dark #signin .home { color: #5CC2F5; }
+  html.dark .priv summary, html.dark #signin .home { color: #5CC2F5; }
   html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
   html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
   html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
@@ -488,7 +484,6 @@ darkQuery.addEventListener('change', applyTheme);
 <body>
 <h1 class="sr-only">Projects map</h1>
 <aside id="panel" aria-label="Projects">
-  <a id="homelink" href="/">← TexDirt home</a>
   <select id="sheet" aria-label="Choose sheet"></select>
   <div id="qwrap"><input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off"
     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div id="qres" role="listbox" aria-label="Search suggestions" hidden></div></div>
@@ -1497,7 +1492,7 @@ async function getData(message, first) {
   if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
   const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
   const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
-  $('acct').innerHTML = `<div class="acts3"><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
+  $('acct').innerHTML = `<div class="acts3"><button type="button" id="homebtn">TexDirt home</button><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
     `<button type="button" id="theme"></button><button type="button" id="signout">Sign out</button></div><p class="who2"><span id="age"></span>Signed in as ${esc(email)}</p>`;
   $('addslot').replaceWith(add);
   $('who').textContent = 'Confidential: internal use only.';
@@ -1512,6 +1507,7 @@ async function getData(message, first) {
     applyTheme(); showTheme();
   };
   showTheme();
+  $('homebtn').onclick = () => { location.href = '/'; };
   $('adminbtn').onclick = openAdmin;
   $('signout').onclick = () => { localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
   return apiReply(data);
