@@ -57,4 +57,10 @@ check "not yourself"        "$(curl -s -H "$AD" -X POST -d "$(member AD@x.com vi
 check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin"},{"email":"ed@x.com","role":"editor"},{"email":"vi@x.com","role":"viewer"}]'
 check "removed is out"      "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" 'not allowed'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
+C="localhost:$PORT/contact"
+check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'
+check "contact bad email"   "$(curl -s -X POST -d '{"name":"Pat","email":"nope","message":"Hi"}' "$C")" 'valid email'
+check "contact needs text"  "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":" "}' "$C")" 'what you need'
+check "contact bot field"   "$(curl -s -X POST -d '{"name":"Bot","email":"b@x.com","message":"x","website":"spam"}' "$C")" '{"ok":true}'
+check "contact stored once" "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --command 'SELECT count(*) AS n FROM contact_requests' --json)" '"n": 1'
 exit $fail

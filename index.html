@@ -140,6 +140,11 @@
     .hero-tall #hero { min-height: calc(100svh - 60px); display: flex; flex-direction: column; justify-content: center; transition: min-height .9s cubic-bezier(.16,1,.3,1); }
     .hero-tall #hero > div { width: 100%; }
     @media (min-width: 768px) { .hero-tall #hero { min-height: calc(100svh - 72px); } }
+    #contact { scroll-margin-top: 72px; }
+    .cf-input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222; }
+    .cf-input:focus { outline: 2px solid #0288D1; outline-offset: 0; border-color: #0288D1; }
+    .cf-input[aria-invalid=true] { border-color: #C62828; }
+    #cf-submit:disabled { opacity: .6; cursor: default; }
   </style>
 </head>
 <body>
@@ -166,7 +171,6 @@
           </div>
         </div>
         <div class="flex items-center gap-4" data-sd-id="11">
-          <a href="map" id="nav-signin-link" class="text-[14px] font-medium text-[#0277BD] px-4 py-2 hover:underline" data-sd-id="12">Sign in</a>
           <a href="map" id="nav-cta-link" class="btn-primary text-[14px]" data-sd-id="13">Open the map</a>
         </div>
       </div>
@@ -184,7 +188,7 @@
           </p>
           <div class="rise flex flex-col sm:flex-row gap-4" style="--d:160ms" data-sd-id="19">
             <a href="map" id="hero-primary-cta" class="btn-primary min-w-[200px]" data-sd-id="20">Open the map</a>
-            <a href="map" id="hero-secondary-cta" class="btn-ghost min-w-[200px]" data-sd-id="21">Request access</a>
+            <a href="#contact" id="hero-secondary-cta" class="btn-ghost min-w-[200px]" data-sd-id="21">Request access</a>
           </div>
         </div>
         
@@ -369,6 +373,36 @@
       </div>
     </section>
 
+    <!-- Contact -->
+    <section id="contact" class="bg-white py-24 px-4">
+      <div class="max-w-xl mx-auto">
+        <h2 class="text-3xl font-bold text-center mb-3 text-[#222]">Request access</h2>
+        <p class="text-center text-[#666] mb-10">Tell us a little about your company and what you're looking for. We'll get back to you by email.</p>
+        <form id="contact-form" class="space-y-5 border border-[#ddd] rounded-xl p-6 md:p-8 shadow-sm" novalidate>
+          <div>
+            <label for="cf-name" class="block text-[14px] font-semibold text-[#222] mb-1">Name</label>
+            <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="100" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-email" class="block text-[14px] font-semibold text-[#222] mb-1">Email</label>
+            <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="200" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-company" class="block text-[14px] font-semibold text-[#222] mb-1">Company <span class="font-normal text-[#666]">(optional)</span></label>
+            <input id="cf-company" name="company" type="text" autocomplete="organization" maxlength="150" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-message" class="block text-[14px] font-semibold text-[#222] mb-1">How can we help?</label>
+            <textarea id="cf-message" name="message" rows="4" required maxlength="2000" class="cf-input"></textarea>
+          </div>
+          <div class="absolute -left-[9999px]" aria-hidden="true"><label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <p id="cf-error" class="text-[14px] text-[#C62828]" role="alert" hidden></p>
+          <button type="submit" id="cf-submit" class="btn-primary h-[48px] w-full font-bold">Send request</button>
+        </form>
+        <p id="cf-done" class="hidden text-center border border-[#ddd] rounded-xl p-8 text-[#222]" role="status" tabindex="-1"><b class="block text-xl mb-2">Thanks, we got it.</b>We'll reply to the email you gave us.</p>
+      </div>
+    </section>
+
     <!-- Closing CTA -->
     <section class="py-20 bg-[#16324F] text-white px-4 text-center" data-sd-id="126">
       <div class="max-w-3xl mx-auto" data-sd-id="127">
@@ -411,7 +445,7 @@ document.querySelectorAll('.pinlayer').forEach(layer => {
     tag([a], rev ? 'right' : 'left'); tag([b], rev ? 'left' : 'right');
     b.style.setProperty('--d', '.12s');
   });
-  tag(all('#how-it-works h2, #faq h2, section:has(.tile) .text-center'), 'up');
+  tag(all('#how-it-works h2, #faq h2, #contact h2, #contact-form, section:has(.tile) .text-center'), 'up');
   tag(all('#how-it-works .grid > div'), 'pop', .12);
   tag(all('.tile'), 'wipe', .09);
   tag(all('#faq .space-y-6 > div'), 'blur', .1);
@@ -439,6 +473,32 @@ document.querySelectorAll('.pinlayer').forEach(layer => {
   const feat = document.getElementById('features');
   let tick = false;
   addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; feat.style.setProperty('--py', feat.getBoundingClientRect().top * .25 + 'px'); }); }, { passive: true });
+})();
+</script>
+<script>
+// Contact form: saved by the API (POST /contact on api.texdirt.com), so nothing leaves Kris's Cloudflare account.
+(() => {
+  const form = document.getElementById('contact-form'), err = document.getElementById('cf-error'), btn = document.getElementById('cf-submit');
+  const fail = (msg, field) => { err.textContent = msg; err.hidden = false; form.querySelectorAll('.cf-input').forEach(i => i.removeAttribute('aria-invalid')); if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); } };
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    err.hidden = true;
+    const f = form.elements;
+    if (!f.name.value.trim()) return fail('Please enter your name.', f.name);
+    if (!f.email.validity.valid || !f.email.value.trim()) return fail('Please enter a valid email address.', f.email);
+    if (!f.message.value.trim()) return fail('Please tell us what you need.', f.message);
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('https://api.texdirt.com/contact', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '');
+      form.hidden = true;
+      const done = document.getElementById('cf-done'); done.classList.remove('hidden'); done.focus();
+    } catch (x) {
+      fail(x.message || "That didn't send. Please try again in a moment.");
+      btn.disabled = false; btn.textContent = 'Send request';
+    }
+  });
 })();
 </script>
 </body></html>
