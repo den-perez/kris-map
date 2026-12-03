@@ -1152,7 +1152,6 @@ function normalize(r) {
 
 // Nearby pins merge into numbered bubbles that split apart as you zoom in; pins at one spot fan out on click.
 const cluster = L.markerClusterGroup({ maxClusterRadius: 50, chunkedLoading: true, animate: !calm }).addTo(map);
-const tiersKey = `tiers_${sheet[0]}`; // ticked tiers, remembered per sheet on this device
 let items = []; // { r, key, marker, layer, text, mark, value }
 
 // Show only pins and list rows that are in a checked tier, pass every dropdown and contain every search word.
@@ -1174,7 +1173,6 @@ function render() {
   cluster.removeLayers(remove); // in batches: one at a time is slow with thousands of pins
   cluster.addLayers(add);
   const ticked = on.flatMap((x, i) => x ? [i] : []);
-  localStorage.setItem(tiersKey, JSON.stringify(ticked));
   // Keep the view in the address bar, so copying the link shares this exact view (minus the password).
   const url = new URLSearchParams(location.search);
   const put = (k, v) => v ? url.set(k, v) : url.delete(k);
@@ -1498,10 +1496,9 @@ function show(reply, again) {
   $('suggest').innerHTML = [...suggestions].sort().map(s => `<option value="${esc(s)}">`).join('');
 
   // One checkbox per tier that has rows (e.g. the US sheet has no facilities or contractors).
-  // First visit: all unchecked, so the map is empty until a tier is picked. After that, the last ticked tiers.
-  // A shared link (?tiers=0,2) wins over what this device remembers.
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(tiersKey)) || []; } catch (e) { /* bad value: start empty */ }
+  // Every tier starts ticked, so the map opens with all the pins. A link with ?tiers=0,2 (a shared view, or this page
+  // reloaded: the address bar keeps the ticked tiers) shows just those.
+  let saved = LAYERS.map((_, i) => i);
   if (params.has('tiers')) saved = params.get('tiers').split(',').filter(Boolean).map(Number);
   $('q').value = params.get('q') || '';
   if ([...$('sort').options].some(o => o.value && o.value === params.get('sort'))) $('sort').value = params.get('sort');
