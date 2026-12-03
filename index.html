@@ -71,6 +71,11 @@
     a:focus-visible { outline: 2px solid #E8742C; outline-offset: 2px; }
     ::selection { background: #E8742C; color: #0E2236; }
 
+    .hero-bg { background-color: #16324F; background-image:
+      url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"),
+      radial-gradient(60% 70% at 100% 100%, rgba(232,116,44,.22), transparent 70%),
+      linear-gradient(155deg, #1F4468 0%, #16324F 45%, #0E2236 100%);
+      background-size: 600px 400px, auto, auto; }
     .topo { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='%2316324F' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"); background-size: 600px 400px; }
     .tile { transition: border-color .2s ease-out, background-color .2s ease-out; }
     .topo-dark { background-image: radial-gradient(circle at 80% 20%, rgba(255,255,255,.16) 0 70px, transparent 71px), radial-gradient(circle at 15% 90%, rgba(255,255,255,.1) 0 50px, transparent 51px); }
@@ -177,7 +182,7 @@
     </nav>
 
     <!-- Hero Section -->
-    <section id="hero" class="bg-[#16324F] pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
+    <section id="hero" class="hero-bg pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center" data-sd-id="15">
         <div class="max-w-xl" data-sd-id="16">
           <h1 class="rise text-4xl md:text-5xl font-bold tracking-tight text-white mb-6 leading-[1.15]" style="--d:0ms" data-sd-id="17">
