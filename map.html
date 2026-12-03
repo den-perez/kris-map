@@ -1,0 +1,1794 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Projects Map</title>
+<!-- "Add to Home Screen": icon, name and full-screen launch. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<!-- Tab icon: the TexDirt mark (logo without the wordmark). favicon.ico also answers browsers that ask for /favicon.ico. -->
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="favicon-32.png" sizes="32x32">
+<!-- The libraries, icon font and data come from these; connecting early saves a round trip each. -->
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.texdirt.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<meta name="theme-color" content="#0288D1">
+<!-- Link previews (texts, Slack, social): the map itself needs a sign-in, so previews show the logo only. -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://texdirt.com/map">
+<meta property="og:site_name" content="TexDirt">
+<meta property="og:title" content="TexDirt Projects Map">
+<meta property="og:description" content="Construction projects map for the TexDirt sales team. Sign in to view.">
+<meta property="og:image" content="https://texdirt.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="TexDirt, Texas Earthwork logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Projects Map">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="">
+<!-- Only the icons in ICONS below are downloaded, plus my_location (locate button), star (star toggles), expand_more (filter fold) and chevron_left (panel tab), close (details sheet), settings (account menu), bubble_chart (grouping toggle). Keep this list in sync with ICONS (alphabetical). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&icon_names=account_balance,apartment,bed,bolt,bubble_chart,chevron_left,church,circle,close,construction,corporate_fare,directions_bus,dns,engineering,expand_more,factory,flight,front_loader,handyman,home,hotel,local_hospital,local_shipping,location_city,my_location,oil_barrel,park,recycling,restaurant,school,science,settings,shopping_cart,solar_power,stadium,star,store,train,warehouse,water_drop&display=block">
+<style>
+  html, body { height: 100%; margin: 0; }
+  /* Pinned to the screen edges like #detail, so the map always fills the screen: with height: 100% alone, iPhone
+     landscape left a blank band under the map when Safari's toolbars hid or the page scrolled as a pin's details opened. */
+  html { overflow: hidden; }
+  body { position: fixed; inset: 0; height: auto; overflow: hidden; }
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+  body { font: 14px/1.4 system-ui, -apple-system, sans-serif; display: flex; color: #222; }
+  #map { flex: 1; height: 100%; }
+
+  #panel { width: 340px; flex: none; height: 100%; display: flex; flex-direction: column; background: #fff;
+    border-right: 1px solid #ddd; box-sizing: border-box; z-index: 1001; }
+  #panel > *, #opts > * { margin: 0 12px; }
+  #opts { display: contents; } /* only a wrapper, so phones can fold the filters away */
+  /* Folds the filters away so the project list gets the room. */
+  #optbtn { justify-self: start; align-self: start; display: flex; align-items: center; gap: 2px; margin-top: 6px; font: inherit; font-size: 13px;
+    font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  #optbtn:hover .label { text-decoration: underline; }
+  #optbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  #optbtn .material-symbols-outlined { font-size: 20px; transform: rotate(180deg); transition: transform .15s ease-out; }
+  #panel.folded #optbtn .material-symbols-outlined { transform: none; }
+  #panel.folded #opts { display: none; }
+  #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #q { width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
+  /* Search suggestions as you type, grouped: Projects, Companies, Locations, Categories, Status, then a place lookup. */
+  #qwrap { position: relative; }
+  #qres { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: min(60vh, 460px); overflow-y: auto;
+    background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 4px 0; }
+  #qres[hidden] { display: none; }
+  #qres .grp { padding: 8px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6B7680; }
+  #qres [role=option] { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  #qres [role=option] .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #qres [role=option] .s { color: #6B7680; font-size: 12px; white-space: nowrap; }
+  #qres [role=option] .sub { display: block; color: #6B7680; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  #qres [role=option].on, #qres [role=option]:hover { background: #EAF3FA; }
+  #qres mark { background: none; color: inherit; font-weight: 700; }
+  #qres .go { color: #0277BD; }
+  @media (pointer: coarse) { #qres [role=option] { min-height: 40px; align-items: center; font-size: 15px; } }
+  #q:focus, #sheet:focus { outline: 2px solid #0288D1; outline-offset: 0; }
+  /* On phones (either way up), and on desktop while the panel is hidden, the map picker sits in the map's top-left corner (placeSheet). */
+  .mapsheet #sheet { margin: 0; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
+  .mapsheet[hidden] { display: none; }
+  @media (pointer: fine) { .mapsheet #sheet { font-size: 14px; } } /* the map sets 12px; touch screens keep 16px */
+  #panel > #qwrap:first-child #q { margin-top: 12px; }
+  @media (max-width: 700px) { .mapsheet #sheet { min-height: 40px; padding: 6px 10px; } }
+  #tiers { border: 0; padding: 8px 0 4px; display: grid; gap: 2px; }
+  #tiers label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  #tiers .n { margin-left: auto; color: #666; font-variant-numeric: tabular-nums; }
+  #all { justify-self: start; display: flex; gap: 16px; }
+  #all[hidden], #all button[hidden] { display: none; }
+  #all button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  #all button:hover { text-decoration: underline; }
+  #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  #count { color: #666; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee; font-variant-numeric: tabular-nums; }
+  #list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+  #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
+    padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
+  #list button:hover, #list button:focus-visible { background: #f4f8fb; }
+  #list button.hot { background: #f4f8fb; box-shadow: inset 0 0 0 1px #B0BEC5; } /* the pin under the mouse */
+  #list button:focus-visible { outline: 2px solid #0288D1; outline-offset: -2px; }
+  #list .swatch { margin-top: 5px; }
+  #list .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; text-wrap: pretty; }
+  #list .meta { grid-column: 2; color: #666; font-size: 12px; }
+  .tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    background: #FFF3C4; color: #5D4300; border: 1px solid #E6C200; vertical-align: 1px; }
+  /* Yellow dot on pins of projects that are new or changed in the last 30 days. */
+  .badge { position: absolute; top: -6px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #FFD600; border: 2px solid #263238; }
+  #list .more { padding: 10px 12px; color: #666; font-size: 13px; }
+  /* A tab on the panel's edge slides the panel away for a full-width map (on phones, the panel slides over the map). */
+  #shut { position: fixed; z-index: 1001; top: 50%; transform: translateY(-50%); left: 340px; width: 32px; height: 72px; display: grid; place-items: center;
+    padding: 0; border: 1px solid #ddd; border-left: 0; border-radius: 0 6px 6px 0; background: #fff; color: #444; cursor: pointer;
+    box-shadow: 1px 1px 3px rgba(0,0,0,.15); transition: left .2s cubic-bezier(.2, .8, .2, 1); }
+  #shut:hover { background: #f4f4f4; }
+  #shut:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; }
+  #shut .material-symbols-outlined { font-size: 26px; }
+  #panel { transition: margin-left .2s cubic-bezier(.2, .8, .2, 1); }
+  #panel.shut { margin-left: -340px; }
+  #panel.shut ~ #shut { left: 0; }
+  #panel.shut ~ #shut .material-symbols-outlined { transform: rotate(180deg); }
+
+  @media (max-width: 700px) {
+    #panel { position: fixed; inset: 0 auto 0 0; width: min(calc(100vw - 72px), 340px); transform: translateX(-100%);
+      transition: transform .2s cubic-bezier(.2, .8, .2, 1); box-shadow: 2px 0 8px rgba(0,0,0,.2); }
+    #panel.open { transform: none; }
+    #panel.shut { margin-left: 0; }
+    /* The tab rides the panel's edge: at the screen's left when closed, beside the panel when open. */
+    #panel ~ #shut { left: 0; }
+    #panel.open ~ #shut { left: min(calc(100vw - 72px), 340px); }
+    #panel ~ #shut .material-symbols-outlined { transform: rotate(180deg); }
+    #panel.open ~ #shut .material-symbols-outlined { transform: none; }
+    /* Bigger tap targets for the tier filters. */
+    #tiers { gap: 0; }
+    #tiers label { min-height: 40px; gap: 10px; font-size: 15px; }
+    #tiers input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
+    #tiers .swatch { width: 12px; height: 12px; }
+    #all button { font-size: 15px; padding: 8px 0; }
+    #optbtn { min-height: 44px; margin-top: 0; font-size: 15px; }
+    #listtools { min-height: 44px; font-size: 15px; }
+    #listtools input { width: 18px; height: 18px; margin: 0; }
+  }
+
+  #status { position: absolute; z-index: 1000; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: #fff; padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  #status:empty { display: none; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #0003; flex: none; }
+  .pin { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+    display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); box-sizing: border-box; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 1; } /* filled icons; .hollow is the outline */
+  .material-symbols-outlined.hollow { font-variation-settings: 'FILL' 0; }
+  .pin .material-symbols-outlined { transform: rotate(45deg); font-size: 17px; }
+  /* Hovering a pin, or its project in the list: the pin (or the bubble it's in) grows and comes to the front. */
+  .pin, .marker-cluster div { transition: transform .12s ease-out; }
+  /* White cluster bubbles with a dark ring: no pin is white, so a bubble never reads as a tier or as a black Contractors pin. */
+  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(55, 71, 79, .22); }
+  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: #fff; color: #263238;
+    box-shadow: inset 0 0 0 2px #455A64; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .hovered .pin, .pin:hover { transform: rotate(-45deg) scale(1.5); box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.6); }
+  /* The project shown in the details: its pin stays big with a dark ring, so it reads apart from a hover. */
+  .active .pin { transform: rotate(-45deg) scale(1.5); box-shadow: 0 0 0 2px #fff, 0 0 0 5px #263238, 0 3px 10px rgba(0,0,0,.6); }
+  html.dark .active .pin { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #4FC3F7, 0 3px 10px rgba(0,0,0,.6); } /* the dark ring vanishes on dark tiles */
+  .marker-cluster:hover { z-index: 10000 !important; } /* Leaflet sets z-index inline; the bubble under the mouse comes to the front */
+  .marker-cluster.hovered div, .marker-cluster:hover div { transform: scale(1.35); box-shadow: inset 0 0 0 2px #455A64, 0 0 0 3px #fff, 0 2px 8px rgba(0,0,0,.5); }
+  #who { padding: 8px 0; border-top: 1px solid #eee; color: #666; font-size: 12px; overflow-wrap: anywhere; }
+  #who button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  /* Sign-in page: covers the map with a frosted backdrop and a centered card. */
+  #signin { position: fixed; z-index: 1003; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+    background: rgba(240, 244, 247, .85); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #signin[hidden] { display: none; }
+  #signin .card { width: min(360px, 100%); box-sizing: border-box; padding: 28px 24px 20px; background: #fff; border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.18); text-align: center; }
+  #signin img { display: block; margin: 0 auto 12px; border-radius: 12px; }
+  #signin h1 { margin: 0 0 6px; font-size: 20px; }
+  #signin p { margin: 0 0 18px; text-wrap: balance; }
+  #signin .demo { display: inline-block; margin-top: 12px; font-size: 14px; font-weight: 600; color: #0277BD; }
+  #signin .home { display: inline-block; margin-top: 14px; font-size: 13px; color: #0277BD; }
+  #signin .legal { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid #eee; font-size: 12px; color: #666; text-align: left; }
+  /* Gear above the map's credits (bottom right): opens a card with the sign-in line, Theme and Sign out. Privacy, in the
+     credits beside Leaflet, opens the privacy note in the same spot. */
+  .mcard { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(300px, calc(100vw - 32px)); box-sizing: border-box; padding: 10px 12px;
+    background: #fff; color: #444; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .mcard[hidden] { display: none; }
+  .mcard button, .privbtn { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .mcard p { margin: 0; text-wrap: pretty; }
+  /* The gear card is a menu: one item per line, then the sign-in line at the bottom. */
+  #acct { width: auto; min-width: 200px; max-width: min(300px, calc(100vw - 32px)); padding: 6px 0; }
+  /* It grows out of the gear and sits where the gear was (tap outside or Escape closes it). */
+  #acct { bottom: 0; transform-origin: bottom right; animation: gearOpen .18s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes gearOpen { from { transform: scale(.12); opacity: 0; border-radius: 4px; } }
+  @media (prefers-reduced-motion: reduce) { #acct { animation: none; } }
+  #acct .acts3 { display: grid; }
+  #acct .acts3 > div[hidden] { display: none; }
+  #acct .acts3 button { display: block; width: 100%; padding: 7px 14px; text-align: left; text-decoration: none; }
+  #acct .acts3 button:hover, #acct .acts3 button:focus-visible { background: #F1F5F8; text-decoration: underline; }
+  #acct #age { display: block; }
+  #acct .who2 { margin-top: 4px; padding: 8px 14px 4px; border-top: 1px solid #eee; color: #666; font-size: 12px; }
+  .gear { position: relative; }
+  #clusterbtn[aria-pressed="false"] { color: #9AA3AA; } /* grouping off: the icon greys out */
+  html.dark #clusterbtn[aria-pressed="false"] { color: #6B747B; }
+  .gear .leaflet-bar[hidden] { display: none; }
+  .privbtn { font-size: inherit; }
+  @media (pointer: coarse) { #acct .acts3 button { min-height: 44px; font-size: 15px; } }
+  .priv { font-size: 12px; color: #666; text-align: left; margin-top: 8px; }
+  .priv summary { cursor: pointer; color: #0277BD; text-decoration: underline; width: max-content; }
+  .priv p { margin: 6px 0 0; line-height: 1.45; text-wrap: pretty; }
+  #signin:focus { outline: none; } /* focused only so Tab starts here; it isn't a control itself */
+  #gbtn { display: flex; justify-content: center; min-height: 44px; }
+  #filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #filters:empty { display: none; }
+  #filters select { flex: 1 1 28%; min-width: 0; font: inherit; font-size: 13px; padding: 5px 4px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #filters select:focus { outline: 2px solid #0288D1; outline-offset: 0; }
+  #filters select.on { border-color: #0288D1; background: #e3f0fa; } /* a filter is narrowing the list */
+  .streets { filter: saturate(.35) brightness(1.04); } /* calmer street map so the pins stand out; satellite stays true-color */
+  .basemap { height: 30px; padding: 0 9px; border: 0; border-radius: 4px; background: #fff; color: #333;
+    font: 600 12px system-ui, -apple-system, sans-serif; cursor: pointer; }
+  .basemap:hover { background: #f4f4f4; }
+  .basemap:focus-visible { outline: 2px solid #0288D1; }
+  #sortrow { display: flex; align-items: center; gap: 6px; color: #666; font-size: 13px; padding-bottom: 6px; }
+  #sort { flex: 1; font: inherit; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #sort:focus { outline: 2px solid #0288D1; outline-offset: 0; }
+  /* Hide/Show filters and "In view only" share a row (it wraps only if Show filters (N on) gets very long). */
+  #optrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; margin-top: 6px; }
+  #optrow #optbtn { margin-top: 0; }
+  #listtools { display: flex; align-items: center; gap: 6px; color: #444; font-size: 13px; cursor: pointer; }
+  #count .place { display: block; margin-top: 4px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  #detail .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  #detail .fields .wide { grid-column: 1 / -1; }
+  @media (max-width: 480px) { #detail .fields { grid-template-columns: 1fr; } }
+  #detail form label { display: block; margin-bottom: 6px; color: #666; font-size: 12px; }
+  #detail form input, #detail form textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; }
+  #detail form .msg { color: #666; }
+  #detail form .msg.err { color: #C62828; }
+  #detail form .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  #detail form .save:disabled { opacity: .6; cursor: default; }
+  #detail form .cancel { margin-left: 14px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
+  /* Project names beside the pins once zoomed in close (the map gets class "labels"). */
+  .plabel { display: none; position: absolute; left: 24px; top: 0; max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font: 600 11px/1.4 system-ui, -apple-system, sans-serif; color: #212121; background: rgba(255,255,255,.9);
+    padding: 1px 5px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.3); pointer-events: none; }
+  .labels .plabel { display: block; }
+  @media (pointer: coarse) { #sort { font-size: 16px; } }
+  #count .clear { margin-left: 6px; font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+  .legend { background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); font-size: 12px; max-width: 200px; }
+  .legend summary { padding: 6px 10px; font-weight: 600; cursor: pointer; }
+  .legend ul { list-style: none; margin: 0; padding: 0 10px 8px; display: grid; gap: 4px; }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  @media (min-width: 701px) { #panel:not(.shut) ~ #map .legend { display: none; } } /* the open side panel already shows the colors */
+  /* Phones zoom the page when a text box under 16px is tapped; keep inputs at 16px on touch screens. */
+  @media (pointer: coarse) { #q, #sheet, #filters select, #detail form input, #detail form textarea { font-size: 16px; } }
+  .locate { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 4px;
+    background: #fff; color: #333; cursor: pointer; }
+  .locate { position: relative; }
+  .nbadge { position: absolute; top: -6px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #C62828; color: #fff; font: 700 11px/16px system-ui, sans-serif; text-align: center; pointer-events: none; }
+  #adminbtn .nbadge { position: static; display: inline-block; margin-left: 8px; vertical-align: 1px; }
+  .locate:hover { background: #f4f4f4; }
+  .locate:focus-visible { outline: 2px solid #0288D1; }
+  .locate .material-symbols-outlined { font-size: 19px; }
+  #list button.selected { background: #e3f0fa; box-shadow: inset 0 0 0 1px #90CAF9; }
+  /* Star toggle on the right of each row; the row keeps room for it. */
+  #list li { position: relative; }
+  #list button[data-i] { padding-right: 40px; }
+  #list button.lstar { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    padding: 0; border: 0; border-radius: 50%; font-size: 20px; color: #757575; background: none; }
+  #list button.lstar:hover, #list button.lstar:focus-visible { color: #8D6E00; background: #f4f8fb; }
+  #list button.lstar.on { color: #8D6E00; } /* same gold as the popup's star; meets 3:1 on white */
+  .pin.picked { animation: pick .5s ease-in-out 3; }
+  @keyframes pick { 50% { transform: rotate(-45deg) scale(1.35); } }
+  @media (prefers-reduced-motion: reduce) { .pin.picked { animation: none; outline: 3px solid #0288D1; }
+    #panel, .pin, .marker-cluster div, #optbtn .material-symbols-outlined, #shut { transition: none; } }
+  .leaflet-control-attribution a { color: #0277BD; }
+  /* Phones: the edit form's buttons get finger-sized tap areas. */
+  @media (pointer: coarse) {
+    #detail form .save, #detail form .cancel { min-height: 44px; }
+  }
+  @media (pointer: coarse) {
+    .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+    .locate { width: 44px; height: 44px; }
+    .basemap { height: 44px; padding: 0 12px; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: no-preference) { /* a small press on the solid buttons */
+    .basemap, .locate, #detail form .save { transition: transform .1s ease-out; }
+    .basemap:active, .locate:active, #detail form .save:active:not(:disabled) { transform: scale(.96); } }
+  @media (pointer: coarse) { #list button.lstar { width: 44px; height: 44px; top: 2px; right: 0; } #list button[data-i] { padding-right: 48px; } }
+  /* Full-screen phones (Add to Home Screen, landscape): keep controls clear of the notch and the home bar. */
+  .leaflet-top { top: env(safe-area-inset-top); }
+  .leaflet-bottom { bottom: env(safe-area-inset-bottom); }
+  .leaflet-left { left: env(safe-area-inset-left); }
+  .leaflet-right { right: env(safe-area-inset-right); }
+  #panel { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  #status { bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* Dark mode follows the phone or computer setting unless the footer's Theme button picks one (html gets class "dark"). Pins and cluster bubbles keep their colors; the street map is
+     inverted and dimmed (satellite stays as it is). Text pairs are 4.5:1 or better on these surfaces. */
+  html.dark { color-scheme: dark; }
+  html.dark body { color: #E8EAED; background: #15191C; }
+  html.dark #panel { background: #1E2327; border-right-color: #3B444B; }
+  html.dark #sheet,
+  html.dark #q,
+  html.dark #filters select,
+  html.dark #sort,
+  html.dark #detail form input,
+  html.dark #detail form textarea {
+    background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
+  html.dark #tiers .n,
+  html.dark #count,
+  html.dark #list .meta,
+  html.dark #list .more,
+  html.dark #who,
+  html.dark #sortrow,
+  html.dark #detail dt,
+  html.dark #detail form label,
+  html.dark #detail form .msg { color: #A7B0B7; }
+  html.dark #listtools { color: #C9CED3; }
+  html.dark #count { border-bottom-color: #2E353A; }
+  html.dark #who { border-top-color: #2E353A; }
+  html.dark #signin { background: rgba(18, 22, 25, .85); }
+  html.dark #signin .legal { border-top-color: #3B444B; }
+  html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
+  html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
+  html.dark .priv summary, html.dark #signin .home, html.dark #signin .demo { color: #5CC2F5; }
+  html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
+  html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
+  html.dark #qres .go { color: #5CC2F5; }
+  html.dark .mcard { background: #1E2327; color: #C9CED3; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+  html.dark .mcard button, html.dark .privbtn { color: #5CC2F5; }
+  html.dark #acct .acts3 button:hover, html.dark #acct .acts3 button:focus-visible { background: #2A3238; }
+  html.dark #acct .who2 { border-top-color: #2E353A; color: #A7B0B7; }
+  html.dark #list button { border-bottom-color: #2A3035; }
+  html.dark #list button:hover,
+  html.dark #list button.hot,
+  html.dark #list button:focus-visible,
+  html.dark #list button.lstar:hover,
+  html.dark #list button.lstar:focus-visible { background: #2A3238; }
+  html.dark #list button.selected { background: #1C3A50; box-shadow: inset 0 0 0 1px #3D7FB0; }
+  html.dark #list button.lstar { color: #9AA3AA; }
+  html.dark #list button.lstar.on,
+  html.dark #list button.lstar:hover,
+  html.dark #list button.lstar:focus-visible,
+  html.dark #detail .star { color: #F2C94C; }
+  html.dark #optbtn,
+  html.dark #all button,
+  html.dark #addbtn,
+  html.dark #who button,
+  html.dark #count .place,
+  html.dark #count .clear,
+  html.dark #detail .back,
+  html.dark .acts2 button,
+  html.dark #detail form .cancel,
+  html.dark #detail dd a,
+  html.dark .leaflet-control-attribution a { color: #5CC2F5; }
+  html.dark .acts2 .del,
+  html.dark #detail form .msg.err { color: #EF9A9A; }
+  html.dark #optbtn:focus-visible,
+  html.dark #all button:focus-visible,
+  html.dark #addbtn:focus-visible,
+  html.dark #list button:focus-visible,
+  html.dark #shut:focus-visible,
+  html.dark .basemap:focus-visible,
+  html.dark .locate:focus-visible,
+  html.dark #q:focus,
+  html.dark #sheet:focus,
+  html.dark #sort:focus,
+  html.dark #filters select:focus { outline-color: #5CC2F5; }
+  html.dark #shut,
+  html.dark #status,
+  html.dark #signin .card,
+  html.dark .legend,
+  html.dark .basemap,
+  html.dark .locate,
+  html.dark .leaflet-bar a {
+    background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #shut:hover,
+  html.dark .basemap:hover,
+  html.dark .locate:hover,
+  html.dark .leaflet-bar a:hover { background: #2F363C; }
+  html.dark .leaflet-bar a { border-bottom-color: #3B444B; }
+  html.dark .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
+  html.dark .leaflet-container { background: #15191C; }
+  html.dark .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
+  html.dark .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
+  html.dark .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
+  html.dark .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
+  /* Project details (openDetail): over the side panel on desktop, a bottom sheet on phones. */
+  #detail { position: fixed; z-index: 1001; inset: 0 auto 0 0; width: 340px; box-sizing: border-box; overflow-y: auto;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); background: #fff; }
+  @media (min-width: 701px) { #detail { border-right: 1px solid #ddd; } }
+  #detail[hidden], #detail .grab, #detail .x, #detail .more { display: none; }
+  #detail .dtop { padding: 10px 16px 0; }
+  #detail .back { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 4px 0; cursor: pointer; }
+  #detail .back:hover, .acts2 button:hover { text-decoration: underline; }
+  #dbody { padding: 4px 16px 16px; }
+  #dname { margin: 6px 0 8px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
+  #dname:focus { outline: none; } /* focused so screen readers start here; it isn't a control */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .chip { padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .chip.st { background: #ECEFF1; color: #37474F; }
+  .facts { margin: 0 0 14px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .acts { display: flex; gap: 8px; margin: 0 0 16px; }
+  .acts .go { flex: 1; display: grid; place-items: center; min-height: 40px; border-radius: 6px; background: #0277BD; color: #fff; font-weight: 600; text-decoration: none; }
+  .acts .go:hover { background: #01579B; }
+  .acts .star { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; color: #8D6E00;
+    background: #fff; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
+  .acts .star .material-symbols-outlined { font-size: 20px; }
+  #detail dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 14px; }
+  #detail dl .wide { grid-column: 1 / -1; }
+  #detail dt { color: #666; font-size: 12px; }
+  #detail dd { margin: 0; overflow-wrap: anywhere; }
+  #detail dd a { color: #0277BD; }
+  .notes { margin: 0 0 14px; padding: 10px 12px; background: #F5F7F8; border-radius: 6px; white-space: pre-line; text-wrap: pretty; }
+  .acts2 { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
+  .acts2 button { font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 6px 0; cursor: pointer; }
+  .acts2 .del { color: #C62828; }
+  .acts2 button:disabled { opacity: .6; cursor: default; }
+  #detail button:focus-visible, #detail a:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (max-width: 700px) {
+    #detail { inset: auto 0 0 0; width: auto; max-height: 88%; padding-top: 0; padding-right: env(safe-area-inset-right);
+      border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, .2); }
+    #detail .back { display: none; }
+    #detail .grab { display: block; width: 100%; height: 28px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+    #detail .grab span { display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: #C4C9CD; }
+    #detail .dtop { position: absolute; top: 4px; right: 4px; padding: 0; }
+    #detail .x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #555; cursor: pointer; }
+    #dbody { padding-top: 0; }
+    #dname { margin-top: 0; margin-right: 40px; }
+    #detail:not(.full) .rest { display: none; }
+    #detail:not(.full) .more { display: block; width: 100%; min-height: 44px; margin-top: -8px; font: inherit; font-weight: 600; color: #0277BD;
+      background: none; border: 0; cursor: pointer; }
+    .acts .go, .acts .star { min-height: 44px; }
+    .acts2 button { padding: 12px 0; }
+    #status { z-index: 1002; } /* messages like "Address copied." show above the sheet */
+    #detail:not([hidden]) ~ #status.note { display: none; } /* ...but a standing note would block it */
+    #panel { z-index: 1003; } /* ...but the open list covers them, like the panel does on desktop (the sign-in box, later in the page, still covers it) */
+  }
+  html.dark #detail { background: #1E2327; border-color: #3B444B; }
+  html.dark .chip.st { background: #2F363C; color: #C9CED3; }
+  html.dark .acts .star { background: #262C31; border-color: #3B444B; }
+  html.dark .notes { background: #262C31; }
+  html.dark #detail .grab span { background: #5B646B; }
+  html.dark #detail .x { color: #A7B0B7; }
+  html.dark #detail .more { color: #5CC2F5; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Admin page (admins only): who can open the maps, and as what. */
+  #admin { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0; box-sizing: border-box; background: #fff; color: inherit; }
+  #admin[open] { display: flex; flex-direction: column; }
+  #admin .atop { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #ddd; }
+  #admin h2 { margin: 0; font-size: 18px; }
+  #admin .abody { flex: 1; min-height: 0; overflow-y: auto; }
+  #admin .people { max-width: 560px; min-width: 0; box-sizing: border-box; margin: 0 auto; padding: 12px 16px; border: 0; }
+  #admin h3 { margin: 0 0 8px; font-size: 14px; }
+  #admin .add label { display: block; margin-bottom: 8px; color: #666; font-size: 12px; }
+  #admin .add input[type=email] { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+  #admin select { display: block; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 5px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  #admin .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  #admin fieldset:disabled .save { opacity: .6; cursor: default; }
+  #admin .msg { min-height: 1.4em; margin: 8px 0 0; color: #666; }
+  #admin .msg.err { color: #C62828; }
+  #admin .users { list-style: none; padding: 0; margin: 4px 0 12px; }
+  #admin .users li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  #admin .users .em { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #admin .users select { margin: 0; }
+  #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
+  #admin .users button { color: #C62828; }
+  #admin .close { font-weight: 600; }
+  #admin .msgs { border-top: 1px solid #ddd; }
+  #admin .inbox { list-style: none; padding: 0; margin: 4px 0 12px; }
+  #admin .inbox li { padding: 10px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+  #admin .inbox .who { font-weight: 600; }
+  #admin .inbox .when, #admin .inbox .co { color: #666; font-size: 12px; }
+  #admin .inbox a { color: #0277BD; }
+  html.dark #admin .inbox a { color: #5CC2F5; }
+  #admin .inbox p { margin: 4px 0 0; white-space: pre-wrap; }
+  html.dark #admin .msgs, html.dark #admin .inbox li { border-color: #3B444B; }
+  html.dark #admin .inbox .when, html.dark #admin .inbox .co { color: #A7B0B7; }
+  #admin .hint { color: #666; font-size: 12px; margin: 0; }
+  #admin button:focus-visible, #admin select:focus-visible, #admin input:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
+  @media (pointer: coarse) { #admin .add input[type=email], #admin select { font-size: 16px; } #admin .save, #admin .close, #admin .users button, #admin select { min-height: 44px; } }
+  html.dark #admin { background: #1E2327; }
+  html.dark #admin .atop, html.dark #admin .users li { border-color: #3B444B; }
+  html.dark #admin .add input[type=email], html.dark #admin select { background: #262C31; color: #E8EAED; border-color: #3B444B; }
+  html.dark #admin .add label, html.dark #admin .msg, html.dark #admin .hint { color: #A7B0B7; }
+  html.dark #admin .close { color: #5CC2F5; }
+  html.dark #admin .users button, html.dark #admin .msg.err { color: #EF9A9A; }
+  html.dark #admin button:focus-visible, html.dark #admin select:focus-visible, html.dark #admin input:focus-visible { outline-color: #5CC2F5; }
+</style>
+<script>
+// Not inside other sites' pages: a framed map could trick an admin into clicking (GitHub Pages can't send frame headers).
+if (window.top !== window.self) document.documentElement.style.display = 'none';
+// Theme: '' follows the device, or 'light' / 'dark' from the footer's Theme button. Runs before the page draws, so no flash.
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (localStorage.getItem('theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
+const applyTheme = () => document.documentElement.classList.toggle('dark', isDark());
+applyTheme();
+darkQuery.addEventListener('change', applyTheme);
+</script>
+</head>
+<body>
+<h1 class="sr-only">Projects map</h1>
+<aside id="panel" aria-label="Projects">
+  <select id="sheet" aria-label="Choose sheet"></select>
+  <div id="qwrap"><input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off"
+    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div id="qres" role="listbox" aria-label="Search suggestions" hidden></div></div>
+  <div id="optrow">
+    <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
+    <label id="listtools" title="List only the projects in the part of the map on screen"><input type="checkbox" id="inview"> In view only</label>
+  </div>
+  <div id="opts">
+  <div id="filters"></div>
+  <fieldset id="tiers" aria-label="Show tiers"><div id="all" hidden><button type="button" data-all="1">Select all</button><button type="button" data-all="">Deselect all</button></div></fieldset>
+  <label id="sortrow">Sort <select id="sort">
+    <option value="">Tier, then value</option>
+    <option value="name">Name</option>
+    <option value="start">Start date</option>
+    <option value="near">Nearest to me</option>
+  </select></label>
+  </div>
+  <div id="addrow" hidden><button type="button" id="addbtn">Add project</button></div><!-- moved into the gear menu (getData) -->
+  <div id="count" aria-live="polite"></div>
+  <ol id="list"></ol>
+  <div id="who" hidden></div>
+</aside>
+<button id="shut" type="button" aria-controls="panel"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
+<section id="detail" hidden aria-labelledby="dname">
+  <button type="button" class="grab" aria-label="Show all details" aria-expanded="false"><span></span></button>
+  <div class="dtop"><button type="button" class="back">← Back to the list</button><button type="button" class="x" aria-label="Close details"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
+  <div id="dbody"></div>
+</section>
+<main id="map" aria-label="Map of projects"></main>
+<div id="status" role="status">Loading sheet…</div>
+<div id="signin" hidden role="dialog" aria-modal="true" aria-labelledby="signin-title" aria-describedby="signin-msg" tabindex="-1">
+  <div class="card">
+    <img src="logo.png" alt="TexDirt, Texas Earthwork" width="150" height="194">
+    <h1 id="signin-title">Projects Map</h1>
+    <p id="signin-msg"></p>
+    <div id="gbtn"></div>
+    <a class="demo" href="?demo=1">See a demo with sample projects</a>
+    <p class="legal">Confidential: for the sales team's internal use only. Please don't share project details outside the team.</p>
+    <a class="home" href="/">← Back to TexDirt home</a>
+    <details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>
+  </div>
+</div>
+<dialog id="admin" aria-labelledby="admin-title">
+  <div class="atop"><h2 id="admin-title">Admin</h2><button type="button" class="close">Close</button></div>
+  <div class="abody">
+    <fieldset class="people">
+      <h3>People who can open the maps</h3>
+      <form class="add">
+        <label>Google email<input name="email" type="email" required autocomplete="off"></label>
+        <label>Access<select name="role"><option value="viewer">Viewer: sees the projects</option><option value="editor">Editor: can also add, edit and delete</option><option value="admin">Admin: can also open this page</option></select></label>
+        <button class="save">Add</button>
+      </form>
+      <p class="msg" aria-live="polite"></p>
+      <ul class="users"></ul>
+      <p class="hint">Access covers every map. People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
+    </fieldset>
+    <section class="people msgs">
+      <h3>Messages from the contact form</h3>
+      <p class="msg" aria-live="polite"></p>
+      <ul class="inbox"></ul>
+    </section>
+  </div>
+</dialog>
+<script>
+// Maps in the switcher: [key used in ?sheet=, label]. The first one is the default. Labels are replaced by the
+// database's map names once it answers.
+const SHEETS = [
+  ['us',     'US'],
+  ['texas', 'Texas'],
+];
+
+const params = new URLSearchParams(location.search);
+const DEMO = params.get('demo') === '1'; // sample projects, no sign-in, nothing saved or sent anywhere
+const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
+// Settings that point the map elsewhere (?api=) work only on this computer: on the live site a crafted link
+// could send the visitor's sign-in to someone else's server.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const TOKEN = 'mapToken';
+const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
+const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
+// After a Google sign-in the sheet's script hands out its own 7-day pass, renewed daily, so visitors stay signed in.
+// Each sheet makes its own. A pass is "<base64 {e: email, x: expiry}>.<signature>"; only the script can check the signature.
+const PASS = 'pass';
+const passClaims = p => claims('.' + String(p).split('.')[0]);
+const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
+// What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
+const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStorage.getItem(PASS)]
+  : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
+// The web app takes a few seconds to answer, so a signed-in visitor's request starts now, while the map scripts load.
+// ?api= points at a local copy of the API (npx wrangler dev in api/), honored only on this computer.
+const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'texdirt';
+const apiUrl = (path = '') => `${API}/projects${path}?company=${COMPANY}&map=${sheet[0]}`;
+const apiGet = ([, value]) => fetch(apiUrl(), { headers: { Authorization: 'Bearer ' + value } });
+const early = !DEMO && credential() && apiGet(credential());
+// API column → the sheet column name the page shows.
+const API_COLS = { name: 'Name', record_type: 'Record Type', category: 'Category', tier: 'Tier / Priority', status: 'Status',
+  zone: 'Zone', address: 'Address', start_date: 'Start Date', end_date: 'End Date', general_contractor: 'General Contractor',
+  value_usd: 'Project Value', notes: 'Notes', lat: 'Lat', lng: 'Lng' };
+// Whole dollars → the sheets' style: 165000000000 → "165B", 999300000 → "999.3M", 500000 → "0.5M", 253 → "253".
+const apiMoney = n => n == null ? '' : n >= 1e9 ? +(n / 1e9).toPrecision(12) + 'B' : n >= 1e4 ? +(n / 1e6).toPrecision(12) + 'M' : String(n);
+// Map names come from the database's maps table, so renaming one there renames it here. Kept on this device so the
+// next visit starts with them; each load refreshes them. Maps the database has that aren't in SHEETS are left out.
+const apiNames = names => { for (const s of SHEETS) if (names[s[0]]) s[1] = names[s[0]]; };
+try { apiNames(JSON.parse(localStorage.getItem('mapNames')) || {}); } catch (e) { /* none saved yet */ }
+function apiMaps(maps) {
+  const names = Object.fromEntries(maps.map(m => [m.key, m.name]));
+  localStorage.setItem('mapNames', JSON.stringify(names));
+  if (SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
+  apiNames(names); // the switcher, title and phone button were drawn with the old names
+  $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+  document.title = `${sheet[1]} Projects Map`;
+}
+// Demo (?demo=1): made-up projects around Texas so people can try the map without signing in. Same column names as the sheet.
+const DEMO_ROWS = [
+  ['Gulf Coast Chip Fabrication Campus', 'Project', 'Manufacturing', 'Tier 1', 'Under construction', 'Houston', '4100 Bayport Industrial Blvd, Pasadena, TX', 'Mar 2026', 'Dec 2028', 'Lone Star Builders', '2.4B', 'Site-work and utilities package out for bid. 180 acres.', 29.6578, -95.1488],
+  ['Trinity River Data Center', 'Project', 'Data Centers', 'Tier 1', 'Planning', 'Dallas–Fort Worth', '2800 S Belt Line Rd, Irving, TX', 'Feb 2027', 'Jun 2029', 'Prairie Mechanical Group', '1.1B', 'Mass grading and underground duct bank. GC selected, subs open.', 32.7889, -96.9738],
+  ['Hill Country Regional Medical Center', 'Project', 'Healthcare', 'Tier 2', 'Bidding', 'Austin', '1200 Ranch Rd 620 S, Lakeway, TX', 'Jan 2027', 'Aug 2028', 'Bluebonnet Construction', '640M', 'Phase 1: 240 beds. Earthwork bid due next quarter.', 30.3547, -97.9936],
+  ['Port of Corpus Logistics Terminal', 'Project', 'Industrial & Logistics', 'Tier 2', 'Under construction', 'Corpus Christi', '5300 Joe Fulton International Trade Corridor, Corpus Christi, TX', 'Sep 2026', 'Oct 2027', 'Coastal Heavy Civil', '520M', 'Paving and stormwater underway.', 27.8179, -97.4616],
+  ['Permian Solar and Storage Park', 'Project', 'Power & Energy', 'Tier 2', 'Planning', 'West Texas', 'FM 1788, Andrews, TX', 'Apr 2027', 'Mar 2028', 'Mesa Energy Constructors', '510M', 'Access roads, trenching and pile pads across 2,400 acres.', 32.3187, -102.5457],
+  ['Riverwalk District Mixed-Use Tower', 'Project', 'Mixed Use', 'Tier 3', 'Planning', 'San Antonio', '300 E Houston St, San Antonio, TX', 'Jun 2027', 'Sep 2029', 'Alamo City Development', '320M', 'Deep excavation and shoring for 3 below-grade levels.', 29.4260, -98.4861],
+  ['North Texas Distribution Center', 'Project', 'Industrial & Logistics', 'Tier 3', 'Bidding', 'Dallas–Fort Worth', '1900 Alliance Gateway, Fort Worth, TX', 'Nov 2026', 'Jul 2027', 'Red River Contractors', '210M', '1.2M sq ft tilt-wall. Site package open.', 32.9890, -97.3170],
+  ['Lakeside Unified High School', 'Project', 'Education', 'Tier 3', 'Under construction', 'Houston', '9100 Fry Rd, Cypress, TX', 'Jul 2026', 'Jul 2027', 'Gulf States Builders', '165M', 'Site-work substantially complete.', 29.9690, -95.6980],
+  ['Capital City Water Treatment Expansion', 'Project', 'Water & Utilities', 'Tier 3', 'Planning', 'Austin', '6800 Burleson Rd, Austin, TX', 'Mar 2027', 'Dec 2028', 'Clearwater Civil', '140M', 'Large-diameter pipe and basin excavation.', 30.1910, -97.7390],
+  ['Rio Grande Valley Transit Hub', 'Project', 'Transportation', 'Tier 4', 'Planning', 'Rio Grande Valley', '1100 S Expressway 83, McAllen, TX', 'Aug 2027', 'Nov 2028', '', '85M', 'Early design. No GC yet.', 26.1920, -98.2300],
+  ['Cedar Park Recycling Facility', 'Project', 'Materials / waste / recycling', 'Tier 4', 'Bidding', 'Austin', '1500 Cypress Creek Rd, Cedar Park, TX', 'Dec 2026', 'Oct 2027', 'Bluebonnet Construction', '48M', '', 30.5300, -97.8200],
+  ['Amarillo Municipal Courthouse Annex', 'Project', 'Government & Civic', 'Tier 4', 'Completed', 'Panhandle', '500 S Buchanan St, Amarillo, TX', 'Jan 2025', 'Sep 2026', 'Panhandle Builders', '36M', 'Finished on schedule.', 35.2040, -101.8460],
+  ['Sample Refinery Services (facility)', 'Facility Account', 'Power & Energy', '', 'Active', 'Houston', '2400 Texas Ave, Texas City, TX', '', '', '', '', 'Recurring turnaround work. Ask for the plant manager.', 29.3838, -94.9027],
+  ['Sample Logistics Park (facility)', 'Facility Account', 'Industrial & Logistics', '', 'Active', 'Dallas–Fort Worth', '7500 Great Southwest Pkwy, Grand Prairie, TX', '', '', '', '', 'Yard expansion planned for 2027.', 32.7270, -97.0390],
+  ['Lone Star Builders', 'Contractor', 'General contractor', '', 'Active', 'Houston', '1 Greenway Plaza, Houston, TX', '', '', '', '', 'Sample contractor. Contact details are made up.', 29.7335, -95.4310],
+  ['Bluebonnet Construction', 'Contractor', 'General contractor', '', 'Active', 'Austin', '100 Congress Ave, Austin, TX', '', '', '', '', 'Sample contractor. Contact details are made up.', 30.2640, -97.7430],
+];
+const demoReply = () => ({ updated: 0, canEdit: false, canAdmin: false, rows: DEMO_ROWS.map((r, i) => {
+  const o = { id: i + 1, updated_at: '' };
+  ['Name', 'Record Type', 'Category', 'Tier / Priority', 'Status', 'Zone', 'Address', 'Start Date', 'End Date', 'General Contractor', 'Project Value', 'Notes', 'Lat', 'Lng']
+    .forEach((k, j) => { o[k] = r[j]; });
+  return o;
+}) });
+const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
+  const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
+  for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
+  return r;
+}) });
+</script>
+<script id="gsi" src="https://accounts.google.com/gsi/client" async onerror="this.failed = true"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin=""></script>
+<script>
+// [label, pin color, icon color] — tier colors match the original My Maps, except Tier 2 is magenta, not olive, so it doesn't look like the green cluster bubbles; Facility and Contractor pins are purple and black so they stand out from the map; Completed/Cancelled is a muted blue-gray, unlike Tier 1 red and the orange clusters.
+const LAYERS = [
+  // Okabe-Ito hues, which stay distinct for color-blind viewers; light pins get dark icons (each icon ≥3:1 on its pin).
+  ['Tier 1 ($1B+)',          '#D55E00', '#fff'],
+  ['Tier 2 ($500M–1B)',      '#E69F00', '#212121'],
+  ['Tier 3 ($100–500M)',     '#009E73', '#fff'],
+  ['Tier 4 / No Value',      '#0072B2', '#fff'],
+  ['Facility Accounts',      '#CC79A7', '#212121'],
+  ['Contractors',            '#212121', '#fff'],
+  ['Completed/Cancelled',    '#B0BEC5', '#37474F'],
+];
+
+// Icon for each Category. An "Icon" column in the sheet overrides this per row.
+const CATEGORY_ICONS = {
+  'Data Centers': 'dns',
+  'Education': 'school',
+  'Government & Civic': 'account_balance',
+  'Healthcare': 'local_hospital',
+  'Industrial & Logistics': 'warehouse',
+  'Manufacturing': 'factory',
+  'Mixed Use': 'location_city',
+  'Office': 'corporate_fare',
+  'Power & Energy': 'bolt',
+  'Residential & Hotels': 'apartment',
+  'Sports & Entertainment': 'stadium',
+  'Transportation': 'train',
+  'Water & Utilities': 'water_drop',
+  'Materials / waste / recycling': 'recycling',
+  'General contractor': 'engineering',
+  'Civil / earthwork / utility contractor': 'front_loader',
+  'Specialty trade contractor': 'handyman',
+};
+// Names allowed in the sheet's Icon column (must also be in the font link above).
+const ICONS = new Set(['account_balance', 'apartment', 'bed', 'bolt', 'church', 'circle', 'construction',
+  'corporate_fare', 'directions_bus', 'dns', 'engineering', 'factory', 'flight', 'front_loader', 'handyman',
+  'home', 'hotel', 'local_hospital', 'local_shipping', 'location_city', 'oil_barrel', 'park', 'recycling',
+  'restaurant', 'school', 'science', 'shopping_cart', 'solar_power', 'stadium', 'store', 'train', 'warehouse',
+  'water_drop']);
+
+const FIELDS = ['Record Type', 'Category', 'Tier / Priority', 'Status', 'Zone', 'Address',
+  'Start Date', 'End Date', 'General Contractor', 'Project Value', 'Notes'];
+// Columns the search box looks in.
+const SEARCH_FIELDS = ['Name', 'Address', 'Category', 'General Contractor', 'Status', 'Zone', 'Project Value', 'Notes'];
+const FILTERS = ['Status', 'Category', 'Zone']; // a dropdown each, when the sheet has 2+ values for it
+const LIST_LIMIT = 200; // longer lists slow the panel down; the count says how many more match
+
+function layerFor(r) {
+  if (/complet|cancel/i.test(r['Status'] || '')) return 6;
+  const type = (r['Record Type'] || '').toLowerCase();
+  if (type.startsWith('facility')) return 4;
+  if (type.startsWith('contractor')) return 5;
+  const tier = r['Tier / Priority'] || '';
+  return tier === 'Tier 1' ? 0 : tier === 'Tier 2' ? 1 : tier === 'Tier 3' ? 2 : 3;
+}
+
+function iconFor(r) {
+  const own = (r['Icon'] || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return ICONS.has(own) ? own : CATEGORY_ICONS[(r['Category'] || '').trim()] || 'circle';
+}
+
+// "Nov 2026", "November 2026", "2026-11-15", "11/15/2026" → sortable number; blank or unreadable → Infinity (listed last).
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function when(s) {
+  s = String(s || '').trim().toLowerCase();
+  let m = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/.exec(s);
+  if (m && MONTHS.includes(m[1])) return +m[2] * 12 + MONTHS.indexOf(m[1]);
+  if ((m = /^(\d{4})-(\d{1,2})/.exec(s))) return +m[1] * 12 + (+m[2] - 1);
+  if ((m = /^(\d{1,2})\/\d{1,2}\/(\d{4})$/.exec(s))) return +m[2] * 12 + (+m[1] - 1);
+  if ((m = /^(\d{4})$/.exec(s))) return +m[1] * 12;
+  return Infinity;
+}
+
+// "20B" → 2e10, "968.1M" → 9.681e8, "$1,200,000" → 1.2e6; anything else → 0. Used to sort the list.
+function dollars(s) {
+  const m = /([\d.,]+)\s*([KMB])?/i.exec(String(s || ''));
+  if (!m) return 0;
+  return (parseFloat(m[1].replace(/,/g, '')) || 0) * ({ K: 1e3, M: 1e6, B: 1e9 }[(m[2] || '').toUpperCase()] || 1);
+}
+// 4.2e9 → "$4.2B", 9.68e8 → "$968M", 1.2e6 → "$1.2M", 45000 → "$45K".
+function money(v) {
+  const [n, unit] = v >= 1e9 ? [v / 1e9, 'B'] : v >= 1e6 ? [v / 1e6, 'M'] : v >= 1e3 ? [v / 1e3, 'K'] : [v, ''];
+  return '$' + (n >= 100 ? Math.round(n) : +n.toFixed(1)) + unit;
+}
+
+// Months counted like when(): this month and the Start dropdown's choices.
+const thisMonth = () => new Date().getFullYear() * 12 + new Date().getMonth();
+// Filters that aren't a plain column match: start-date windows and "new or updated in the last 30 days".
+const SPECIAL = {
+  Start: (it, v) => { const w = when(it.r['Start Date']), m = thisMonth(); return v === 'started' ? w < m : w >= m && w < m + Number(v); },
+  Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.key) || unstarred.has(it.key) : true,
+};
+// Starred projects: kept on this device, per sheet, until unstarred (signing out keeps them).
+const STARS = `stars_${sheet[0]}`;
+let stars = new Set();
+// Unstarred while viewing Starred: they stay listed (to re-star) until the view changes or the data reloads.
+let unstarred = new Set(), keepUnstarred = false;
+try { stars = new Set(JSON.parse(localStorage.getItem(STARS)) || []); } catch (e) { /* bad value: none starred */ }
+
+const pinCache = {};
+function pin(layer, icon, mark, name, active) {
+  const key = [layer, icon, mark ? '*' : '', name, active ? 'a' : ''].join('|');
+  if (!pinCache[key]) {
+    const [, bg, fg] = LAYERS[layer];
+    pinCache[key] = L.divIcon({
+      className: active ? 'active' : '', iconSize: [28, 28], iconAnchor: [14, 34], popupAnchor: [0, -32],
+      html: `<div class="pin" style="background:${bg}"><span class="material-symbols-outlined" style="color:${fg}">${icon}</span></div>` +
+        (mark ? '<i class="badge"></i>' : '') + (name ? `<span class="plabel">${esc(name)}</span>` : ''),
+    });
+  }
+  return pinCache[key];
+}
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Star toggles: the icon font's star, outlined when off. The button's text or aria-label carries the meaning.
+const starIcon = on => `<span class="material-symbols-outlined${on ? '' : ' hollow'}" aria-hidden="true">star</span>`;
+const starLabel = on => starIcon(on) + (on ? ' Starred' : ' Star');
+
+// Turns US phone numbers (512-555-0100, (512) 555 0100, +1 512.555.0100) in escaped HTML into tap-to-call links.
+const PHONE = /(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}\b/g;
+function linkPhones(html) {
+  return html.replace(PHONE, m => `<a href="tel:+1${m.replace(/\D/g, '').slice(-10)}">${m}</a>`);
+}
+
+// Opens on the area this sheet's map framed last time, so the first tiles are for the place it's about to show.
+const VIEW = `view_${sheet[0]}`, FIT = { padding: [20, 20], maxZoom: 14 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // no zoom/fade animations for people who asked for less motion
+const map = L.map('map', { zoomControl: false, zoomAnimation: !calm, fadeAnimation: !calm, markerZoomAnimation: !calm });
+const lastView = (localStorage.getItem(VIEW) || '').split(',').map(Number); // west,south,east,north
+if (lastView.length === 4 && lastView.every(isFinite)) map.fitBounds([[lastView[1], lastView[0]], [lastView[3], lastView[2]]], FIT);
+else map.setView([30.45, -97.52], 10);
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+// "Near me" button under the zoom buttons: centers the map on the viewer and drops a blue dot there.
+// Also used by "Sort: Nearest to me". `here` is the viewer's last known position.
+let me, here;
+function whereAmI() {
+  if (!navigator.geolocation) { say("This browser can't share your location."); return Promise.reject(new Error('no location')); }
+  say('Finding your location…');
+  return new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(p => {
+    here = L.latLng(p.coords.latitude, p.coords.longitude);
+    me = me || L.circleMarker(here, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 })
+      .bindTooltip('You are here').addTo(map);
+    me.setLatLng(here);
+    say('');
+    resolve(here);
+  }, e => { say('Could not get your location. Allow location access for this site and try again.'); reject(e); },
+  { enableHighAccuracy: true, timeout: 15000 }));
+}
+function locate() {
+  whereAmI().then(ll => map.setView(ll, Math.max(map.getZoom(), 12)), () => {});
+}
+L.Control.Locate = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = '<button type="button" class="locate" title="Show my location" aria-label="Show my location">' +
+      '<span class="material-symbols-outlined" aria-hidden="true">my_location</span></button>';
+    L.DomEvent.disableClickPropagation(bar);
+    bar.firstChild.onclick = locate;
+    return bar;
+  },
+});
+new L.Control.Locate().addTo(map);
+// Account menu: a gear above the map's credits. Its card is filled in once someone is signed in (getData).
+L.Control.Gear = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'gear');
+    bar.innerHTML = '<div class="leaflet-bar" hidden><button type="button" class="locate" id="gearbtn" aria-label="Account and settings" title="Account and settings" aria-expanded="false" aria-controls="acct">' +
+      '<span class="material-symbols-outlined" aria-hidden="true">settings</span></button></div><div class="mcard" id="acct" hidden></div>' +
+      '<div class="mcard privcard" id="privcard" hidden role="note"><p class="privtext"></p></div>';
+    L.DomEvent.disableClickPropagation(bar);
+    L.DomEvent.disableScrollPropagation(bar);
+    return bar;
+  },
+});
+const gear = new L.Control.Gear().addTo(map);
+function showCard(id) { // one card at a time; showCard() closes both
+  if (id === 'privcard') $('privcard').firstChild.textContent = PRIVACY;
+  if (id && narrow.matches) setPanel(false); // on phones the open list would cover the card
+  const wasIn = $('acct').contains(document.activeElement);
+  for (const c of ['acct', 'privcard']) $(c).hidden = c !== id || !$(c).hidden;
+  // The open card covers the gear, so focus moves into it, and back to the gear when it closes.
+  if (!$('acct').hidden) [...$('acct').querySelectorAll('button')].find(b => b.offsetParent)?.focus({ preventScroll: true });
+  else if (wasIn) $('gearbtn').focus({ preventScroll: true });
+  $('gearbtn').setAttribute('aria-expanded', !$('acct').hidden);
+  document.querySelectorAll('.privbtn').forEach(b => b.setAttribute('aria-expanded', !$('privcard').hidden));
+}
+document.getElementById('gearbtn').onclick = () => showCard('acct');
+// Privacy sits in the credits, left of Leaflet. Leaflet rebuilds the credits when the background changes, so the click is caught here.
+map.attributionControl.setPrefix('<button type="button" class="privbtn" aria-controls="privcard" aria-expanded="false">Privacy</button> | ' + map.attributionControl.options.prefix);
+L.DomEvent.disableClickPropagation(map.attributionControl.getContainer());
+map.attributionControl.getContainer().addEventListener('click', e => { if (e.target.closest('.privbtn')) showCard('privcard'); });
+document.addEventListener('click', e => { if (!e.target.closest('.gear, .privbtn')) showCard(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') showCard(); });
+// crossOrigin lets sw.js keep viewed tiles for offline use (both servers allow it).
+// Background: street map or satellite photos with road and place labels on top; the choice is remembered on this device.
+const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19, className: 'streets', crossOrigin: true,
+});
+const esri = path => `https://server.arcgisonline.com/ArcGIS/rest/services/${path}/MapServer/tile/{z}/{y}/{x}`;
+const satellite = L.layerGroup([
+  L.tileLayer(esri('World_Imagery'), { maxZoom: 19, crossOrigin: true, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
+  L.tileLayer(esri('Reference/World_Transportation'), { maxZoom: 19, crossOrigin: true }),
+  L.tileLayer(esri('Reference/World_Boundaries_and_Places'), { maxZoom: 19, crossOrigin: true }),
+]);
+function setBasemap(sat) {
+  map.removeLayer(sat ? streets : satellite).addLayer(sat ? satellite : streets);
+  localStorage.setItem('basemap', sat ? 'satellite' : 'map');
+  const btn = document.querySelector(".basemap:not(.share)");
+  if (btn) { btn.textContent = sat ? 'Map' : 'Satellite'; btn.setAttribute('aria-label', sat ? 'Show street map' : 'Show satellite view'); }
+}
+L.Control.Basemap = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = '<button type="button" class="basemap"></button>';
+    L.DomEvent.disableClickPropagation(bar);
+    bar.firstChild.onclick = () => setBasemap(!map.hasLayer(satellite));
+    return bar;
+  },
+});
+new L.Control.Basemap().addTo(map);
+setBasemap(localStorage.getItem('basemap') === 'satellite');
+
+// Share button: the phone's share sheet where there is one, otherwise copy the link. The link holds the
+// current search, filters and tiers, never the sign-in.
+// A note (like the count of projects with no map position) stays up, so on a phone the project sheet covers it;
+// short messages like "Address copied." still show above the sheet.
+function say(text, note = false) { status.textContent = text; status.classList.toggle('note', note); }
+function flash(msg) {
+  const before = status.textContent, wasNote = status.classList.contains('note');
+  say(msg);
+  setTimeout(() => { if (status.textContent === msg) say(before, wasNote); }, 2500);
+}
+// Popups stop clicks from bubbling, so the Copy address button is wired up each time one opens.
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); flash(done); }
+  catch (e) { prompt('Copy this:', text); }
+}
+// Editing (sheet editors only; the web app checks again): the details turn into a form of the columns this sheet has.
+// Save shows the updated details; Cancel or Esc goes back to them.
+let canEdit = false, editing = false;
+function editForm(it) {
+  const fields = ['Name', ...FIELDS].filter(f => f === 'Name' || f in it.r);
+  const wide = f => f === 'Name' || f === 'Address' || f === 'Notes';
+  $('dbody').innerHTML = '<form><h2 id="dname" tabindex="-1">Edit project</h2><div class="fields">' + fields.map(f => `<label${wide(f) ? ' class="wide"' : ''}>${esc(f)}` +
+    (f === 'Notes' ? `<textarea name="${esc(f)}" rows="4">${esc(it.r[f] ?? '')}</textarea>` : `<input name="${esc(f)}" value="${esc(it.r[f] ?? '')}">`) +
+    '</label>').join('') + '</div><p class="msg" role="alert"></p><button class="save">Save</button><button type="button" class="cancel">Cancel</button></form>';
+  editing = true;
+  setFull(true);
+  detail.scrollTop = 0;
+  const form = $('dbody').querySelector('form');
+  form.querySelector('.cancel').onclick = stopEditing;
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const values = {};
+    for (const f of fields) if (form.elements[f].value !== String(it.r[f] ?? '')) values[f] = form.elements[f].value;
+    if (!Object.keys(values).length) return stopEditing();
+    form.querySelector('.save').disabled = true;
+    form.querySelector('.msg').textContent = 'Saving…';
+    form.querySelector('.msg').classList.remove('err');
+    const oldKey = it.key;
+    it.key = keyOf({ ...it.r, ...values }); // so the reloaded rows find this project again, even renamed
+    try { await change({ action: 'edit', values }, it); flash('Saved.'); $('dname')?.focus({ preventScroll: true }); }
+    catch (err) { it.key = oldKey; form.querySelector('.save').disabled = false; form.querySelector('.msg').textContent = err.message; form.querySelector('.msg').classList.add('err'); }
+  };
+  form.elements[0].focus({ preventScroll: true });
+}
+document.getElementById('addbtn').onclick = () => { // $ isn't defined yet at this point in the page
+  if (editing && !confirm('Discard the changes you were making?')) return;
+  if (!detail.hidden) closeDetail();
+  showCard(); // close the gear menu
+  returnFocus = $('gearbtn');
+  detail.hidden = false;
+  if (!narrow.matches) { if (panel.classList.contains('shut')) setShut(false); panel.inert = true; }
+  editForm({ r: Object.fromEntries(['Name', ...FIELDS].map(f => [f, ''])), key: null });
+  $('dname').textContent = 'Add project';
+};
+function stopEditing() {
+  if (!shownItem) return closeDetail(); // cancelling Add project
+  openDetail(shownItem, true);
+  $('dname').focus({ preventScroll: true });
+}
+// What the API's errors mean, in words.
+const API_ERRORS = {
+  'signin': 'Your sign-in ran out. Reload the page and try again.',
+  'read only': 'Only editors can change projects.',
+  'not an admin': 'Only admins can do this. Reload the page to see what you can do.',
+  'not found': 'This project was deleted since the map loaded. Reload the page.',
+  'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.",
+  'name required': 'A project needs a name.',
+  'bad email': 'Enter a whole email address, like name@gmail.com.',
+  'yourself': "You can't change or remove your own access (so there's always an admin). Another admin can.",
+};
+async function change(body, it) {
+  const cred = credential();
+  if (!cred) throw new Error(API_ERRORS.signin);
+  const fields = {}, back = Object.fromEntries(Object.entries(API_COLS).map(([k, f]) => [f, k]));
+  for (const [f, v] of Object.entries(body.values || {})) {
+    if (f !== 'Project Value') { fields[back[f]] = v; continue; }
+    const m = /^(\d+(?:\.\d+)?)([KMB]?)$/i.exec(v.replace(/[$,\s]/g, '')); // "64M", "1.2B", "$64,000,000"
+    if (v.trim() && !m) throw new Error('Project Value must be an amount like 64M, 1.2B or 64,000,000.');
+    fields.value_usd = m ? Math.round(m[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2].toUpperCase()] || 1)) : null;
+  }
+  if (fields.address) { // a new address moves the pin, when OpenStreetMap can place it
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(fields.address)}`);
+      const [hit] = await res.json();
+      if (hit) { fields.lat = Number(hit.lat); fields.lng = Number(hit.lon); }
+    } catch (e) { /* keep the old position */ }
+  }
+  const isNew = !it.r.id;
+  if (isNew && !(fields.lat && fields.lng)) throw new Error(fields.address
+    ? "OpenStreetMap couldn't find that address. Check it, or add the city and state."
+    : 'Add an address, so the project can go on the map.');
+  let out;
+  try {
+    const del = body.action === 'delete';
+    const res = await fetch(apiUrl(isNew ? '' : '/' + it.r.id), { method: del ? 'DELETE' : isNew ? 'POST' : 'PATCH',
+      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(del ? {} : fields), updated_at: it.r.updated_at }) });
+    out = await res.json();
+  } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
+  if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+  use(await getData('Please sign in again.'), true);
+  if (!isNew) return;
+  const made = items.find(x => x.key === it.key);
+  if (!made) return closeDetail();
+  const box = $('tiers').querySelector(`input[value="${made.layer}"]`); // so the new project shows even if its tier was off
+  if (box && !box.checked) { box.checked = true; render(); }
+  openDetail(made);
+}
+
+
+// Star or unstar a project (from its details or its list row), then update the details, Show dropdown and list.
+function toggleStar(k) {
+  stars.has(k) ? (stars.delete(k), unstarred.add(k)) : stars.add(k);
+  keepUnstarred = true;
+  localStorage.setItem(STARS, JSON.stringify([...stars]));
+  paintStar();
+  refreshShowMenu();
+}
+async function share() {
+  const url = location.href;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: document.title, url }); } catch (e) { /* closed the share sheet */ }
+    return;
+  }
+  copyText(url, 'Link copied. It opens this same view.');
+}
+L.Control.Share = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = '<button type="button" class="basemap share" aria-label="Share a link to this view">Share</button>';
+    L.DomEvent.disableClickPropagation(bar);
+    bar.firstChild.onclick = share;
+    return bar;
+  },
+});
+new L.Control.Share().addTo(map);
+
+const $ = id => document.getElementById(id);
+const status = $('status'), panel = $('panel'), tab = $('shut');
+// Admin page (admins; the API checks again on every request): who can open the maps, as viewer, editor or admin.
+const admin = $('admin'), people = admin.querySelector('.people'), addForm = admin.querySelector('.add');
+const ROLES = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
+async function adminDo(method, body, msg) {
+  const m = admin.querySelector('.msg');
+  m.textContent = msg;
+  m.classList.remove('err');
+  people.disabled = true;
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    let out;
+    try {
+      const res = await fetch(`${API}/members?company=${COMPANY}&map=${sheet[0]}`, { method, body: body && JSON.stringify(body),
+        headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' } });
+      out = await res.json();
+    } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+    admin.querySelector('.users').innerHTML = out.members.map(u => `<li><span class="em">${esc(u.email)}${u.email === out.me ? ' (you)' : ''}</span>` +
+      `<select data-em="${esc(u.email)}" aria-label="Access for ${esc(u.email)}"${u.email === out.me ? ' disabled' : ''}>` +
+      Object.entries(ROLES).map(([r, label]) => `<option value="${r}"${r === u.role ? ' selected' : ''}>${label}</option>`).join('') + '</select>' +
+      (u.email === out.me ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) + '</li>').join('');
+    m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
+    return true;
+  } catch (err) {
+    m.textContent = err.message;
+    m.classList.add('err');
+    return false;
+  } finally {
+    people.disabled = false;
+  }
+}
+// New contact-form messages (admins): counted against the newest one this device has opened, shown as a badge on the gear and the Admin link.
+const SEEN = 'msgSeen';
+let newMsgs = 0;
+function paintInbox() {
+  const gear = $('gearbtn'), adm = $('adminbtn');
+  if (gear) {
+    gear.querySelector('.nbadge')?.remove();
+    if (newMsgs) gear.insertAdjacentHTML('beforeend', `<span class="nbadge" aria-hidden="true">${newMsgs}</span>`);
+    gear.setAttribute('aria-label', 'Account and settings' + (newMsgs ? ` (${newMsgs} new ${newMsgs === 1 ? 'message' : 'messages'})` : ''));
+  }
+  if (adm) adm.innerHTML = 'Admin' + (newMsgs ? `<span class="nbadge" aria-label=", ${newMsgs} new">${newMsgs}</span>` : '');
+}
+async function checkInbox() {
+  try {
+    const cred = credential();
+    if (!cred) return;
+    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const out = await res.json();
+    if (!out.messages) return;
+    const seen = Number(localStorage.getItem(SEEN)) || 0;
+    newMsgs = out.messages.filter(x => x.id > seen).length;
+    paintInbox();
+  } catch (e) { /* no badge is fine */ }
+}
+async function loadMessages() {
+  const m = admin.querySelector('.msgs .msg'), list = admin.querySelector('.inbox');
+  m.textContent = 'Loading messages…'; m.classList.remove('err'); list.innerHTML = '';
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const out = await res.json();
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
+    list.innerHTML = out.messages.map(x => `<li><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
+      (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span><p>${esc(x.message)}</p></li>`).join('');
+    m.textContent = out.messages.length ? '' : 'No messages yet.';
+    if (out.messages.length) { try { localStorage.setItem(SEEN, out.messages[0].id); } catch (e) {} }
+    newMsgs = 0; paintInbox();
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); }
+}
+function openAdmin() {
+  $('admin-title').textContent = 'Admin · People';
+  admin.showModal();
+  adminDo('GET', null, 'Loading people…');
+  loadMessages();
+}
+admin.querySelector('.close').onclick = () => admin.close();
+addForm.onsubmit = async ev => {
+  ev.preventDefault();
+  const email = addForm.elements.email.value.trim();
+  if (await adminDo('POST', { email, role: addForm.elements.role.value }, `Adding ${email}…`)) addForm.reset();
+};
+admin.querySelector('.users').onchange = async ev => {
+  const sel = ev.target, email = sel.dataset.em;
+  if (email && !await adminDo('POST', { email, role: sel.value }, 'Saving…')) adminDo('GET', null, 'Loading people…');
+};
+admin.querySelector('.users').onclick = ev => {
+  const email = ev.target.dataset?.rm;
+  if (email && confirm(`Remove ${email}? They won't be able to open any of the maps.`)) adminDo('DELETE', { email }, `Removing ${email}…`);
+};
+document.title = `${sheet[1]} Projects Map`;
+
+// Sheet switcher: reloads the page with ?sheet=<key>, so each view has its own shareable link.
+$('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+// Starts clean: tier numbers and filter values from one sheet don't carry over to another.
+$('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.target.value }); };
+
+// Small screens: the panel slides over the map, opened and closed by the edge tab (setShut is the desktop version).
+const narrow = matchMedia('(max-width: 700px)');
+function setPanel(open) {
+  if (open) closeDetail(); // the list drawer replaces a project's bottom sheet
+  panel.classList.toggle('open', open);
+  labelTab();
+}
+// The tab's label follows whichever state applies on this screen size.
+function labelTab() {
+  const open = narrow.matches ? panel.classList.contains('open') : !panel.classList.contains('shut');
+  tab.setAttribute('aria-expanded', open);
+  tab.setAttribute('aria-label', open ? 'Hide the project list' : 'Show the project list');
+  tab.title = tab.getAttribute('aria-label');
+}
+// Project details (pins and list rows open them): over the side panel on desktop, with Back returning to the list;
+// on phones a sheet from the bottom that shows the essentials and expands on a swipe up or "Show all details".
+const detail = $('detail'), grab = detail.querySelector('.grab');
+let shownItem = null, returnFocus = null;
+// Key of the project last shown in the details: its list row stays highlighted and its pin stays big after Back to the list.
+let picked = null;
+const pickedItem = () => items.find(x => x.key === picked);
+// An icon swap rather than a class, because the cluster layer rebuilds a pin's element when it zooms in or out.
+function setActive(it, on) {
+  it.marker.setIcon(pin(it.layer, iconFor(it.r), it.mark, it.r['Name'], on));
+  it.marker.setZIndexOffset(on ? 2000 : 0);
+}
+function openDetail(it, refresh) { // refresh: the same project's rows were reloaded, so don't move the map or focus
+  if (!shownItem || !detail.contains(document.activeElement)) returnFocus = document.activeElement;
+  const prev = pickedItem();
+  if (prev && prev !== it) setActive(prev, false);
+  shownItem = it;
+  setActive(it, true);
+  picked = it.key;
+  $('list').querySelector('.selected')?.classList.remove('selected');
+  $('list').querySelector(`[data-i="${it.i}"]`)?.classList.add('selected');
+  editing = false;
+  const r = it.r, [label, bg, fg] = LAYERS[it.layer];
+  const wide = f => f === 'Address' || f === 'General Contractor';
+  const rows = FIELDS.filter(f => f !== 'Notes' && String(r[f] || '').trim())
+    .map(f => `<div${wide(f) ? ' class="wide"' : ''}><dt>${esc(f)}</dt><dd>${esc(r[f])}</dd></div>`).join('');
+  const facts = [r['Project Value'], r['Category']].filter(Boolean).map(esc).join(' · ');
+  const dest = encodeURIComponent(`${r.Lat},${r.Lng}`);
+  $('dbody').innerHTML = `<h2 id="dname" tabindex="-1">${esc(r['Name'] || 'Untitled')}</h2>` +
+    `<p class="chips"><span class="chip" style="background:${bg};color:${fg}">${esc(label.split(' (')[0])}</span>` +
+    (r['Status'] ? `<span class="chip st">${esc(r['Status'])}</span>` : '') + '</p>' +
+    (facts ? `<p class="facts">${facts}</p>` : '') +
+    `<p class="acts"><a class="go" href="https://www.google.com/maps/dir/?api=1&destination=${dest}" target="_blank" rel="noopener">Directions</a>` +
+    '<button type="button" class="star"></button></p><button type="button" class="more">Show all details</button>' +
+    `<div class="rest"><dl>${linkPhones(rows)}</dl>` + (r['Notes'] ? `<p class="notes">${linkPhones(esc(r['Notes']))}</p>` : '') +
+    '<p class="acts2">' + (r['Address'] ? '<button type="button" class="copy">Copy address</button>' : '') +
+    (canEdit ? '<button type="button" class="edit">Edit</button><button type="button" class="del">Delete</button>' : '') + '</p></div>';
+  paintStar();
+  if (refresh) return;
+  setFull(false);
+  detail.hidden = false;
+  detail.scrollTop = 0;
+  if (narrow.matches) { // the sheet replaces the list drawer; keep the pin in view above the sheet
+    setPanel(false);
+    const p = map.latLngToContainerPoint(it.marker.getLatLng()), size = map.getSize();
+    map.panBy([p.x - size.x / 2, p.y - size.y * .3], { animate: !calm });
+  } else {
+    if (panel.classList.contains('shut')) setShut(false);
+    panel.inert = true; // Tab stays in the details while they cover the panel
+  }
+  $('dname').focus({ preventScroll: true });
+}
+function closeDetail() {
+  if (detail.hidden) return;
+  const hadFocus = detail.contains(document.activeElement), it = shownItem;
+  detail.hidden = true;
+  shownItem = null;
+  editing = false;
+  panel.inert = panel.classList.contains('shut') && !narrow.matches;
+  // Back to where they came from; the list may have been redrawn (a star does that), so find its row again.
+  const back = returnFocus?.isConnected ? returnFocus : $('list').querySelector(`[data-i="${it.i}"]`);
+  if (hadFocus && back) back.focus({ preventScroll: true });
+}
+function setFull(full) {
+  detail.classList.toggle('full', full);
+  grab.setAttribute('aria-expanded', full);
+  grab.setAttribute('aria-label', full ? 'Show less' : 'Show all details');
+}
+function paintStar() {
+  const b = detail.querySelector('.star');
+  if (b && shownItem) { b.innerHTML = starLabel(stars.has(shownItem.key)); b.setAttribute('aria-pressed', stars.has(shownItem.key)); }
+}
+detail.onclick = async e => {
+  const b = e.target.closest('button'), it = shownItem;
+  if (!b || !it) return;
+  if (b.matches('.back, .x')) closeDetail();
+  else if (b === grab) { if (swiped) swiped = false; else setFull(!detail.classList.contains('full')); }
+  else if (b.matches('.more')) setFull(true);
+  else if (b.matches('.star')) { toggleStar(it.key); paintStar(); }
+  else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
+  else if (b.matches('.edit')) editForm(it);
+  else if (b.matches('.del')) {
+    if (!confirm(`Delete “${it.r['Name'] || 'Untitled'}” from the ${sheet[1]} sheet?\n\nIt can be restored from the database's change log.`)) return;
+    b.disabled = true;
+    try { await change({ action: 'delete' }, it); flash('Deleted.'); }
+    catch (err) { b.disabled = false; alert(err.message); }
+  }
+};
+// Phones: swipe the handle up to expand, down to shrink or close. A tap (or Enter) toggles.
+let startY = null, swiped = false;
+grab.addEventListener('pointerdown', e => { startY = e.clientY; swiped = false; grab.setPointerCapture(e.pointerId); });
+grab.addEventListener('pointercancel', () => { startY = null; });
+grab.addEventListener('pointerup', e => {
+  if (startY === null) return;
+  const dy = e.clientY - startY;
+  startY = null;
+  if (Math.abs(dy) < 25) return; // a tap: the click handler toggles
+  swiped = true;
+  if (dy < 0) setFull(true); else if (detail.classList.contains('full')) setFull(false); else closeDetail();
+});
+map.on('click', () => {
+  if (narrow.matches) setPanel(false); // on phones a tap on the map beside the open list puts the list away
+  if (!editing) closeDetail(); // a stray tap mustn't lose an edit in progress
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') editing ? stopEditing() : closeDetail(); });
+// Desktop: the edge tab hides the panel (remembered). On phones the same tab opens and closes the list drawer.
+function setShut(shut) {
+  if (shut) closeDetail();
+  panel.classList.toggle('shut', shut);
+  localStorage.setItem('panelShut', shut ? '1' : '');
+  panel.inert = shut && !narrow.matches; // keep Tab out of the hidden panel
+  labelTab();
+  placeSheet();
+}
+// The map picker: on phones (either way up) and while the desktop panel is hidden, in the map's top-left corner;
+// otherwise at the top of the panel. A phone on its side is wider than 700px but under 500px tall with a touch screen.
+const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+const sheetBox = L.control({ position: 'topleft' });
+sheetBox.onAdd = () => { const d = L.DomUtil.create('div', 'mapsheet'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+sheetBox.addTo(map);
+function placeSheet() {
+  const onMap = phone.matches || panel.classList.contains('shut'), box = sheetBox.getContainer();
+  if (onMap) box.appendChild($('sheet')); else panel.insertBefore($('sheet'), $('qwrap'));
+  box.hidden = !onMap;
+}
+phone.addEventListener('change', placeSheet);
+tab.onclick = () => narrow.matches ? setPanel(!panel.classList.contains('open')) : setShut(!panel.classList.contains('shut'));
+narrow.addEventListener('change', () => setShut(panel.classList.contains('shut')));
+setShut(!!localStorage.getItem('panelShut'));
+new ResizeObserver(() => map.invalidateSize()).observe($('map')); // the map fills the room the panel leaves
+// Phones can fold the filters away; the button then says how many are narrowing the list.
+let filtersOn = 0;
+function setFolded(folded) {
+  panel.classList.toggle('folded', folded);
+  localStorage.setItem('filtersFolded', folded ? '1' : '');
+  $('optbtn').setAttribute('aria-expanded', !folded);
+  $('optbtn').lastChild.textContent = folded ? 'Show filters' + (filtersOn ? ` (${filtersOn} on)` : '') : 'Hide filters';
+}
+$('optbtn').onclick = () => setFolded(!panel.classList.contains('folded'));
+setFolded(!!localStorage.getItem('filtersFolded'));
+
+// Accept either sheet's column names; Address may itself be "lat, lng".
+const COORDS = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/;
+function normalize(r) {
+  // A leading ' that came in with the sheet's text (e.g. 'Jan 2027) would hide the date from the Start filter and show in popups.
+  for (const k in r) if (typeof r[k] === 'string' && r[k][0] === "'") r[k] = r[k].slice(1);
+  r['Name'] = r['Name'] || r['Project Name'] || '';
+  r['Tier / Priority'] = r['Tier / Priority'] || r['Tier'] || '';
+  const m = !isFinite(parseFloat(r.Lat)) && COORDS.exec(r['Address'] || '');
+  if (m) { r.Lat = m[1]; r.Lng = m[2]; }
+  return r;
+}
+
+// Nearby pins merge into numbered bubbles that split apart as you zoom in; pins at one spot fan out on click.
+// The button above the gear turns the grouping off (remembered on this device): every pin shows on its own, except
+// pins at the very same spot, which still share a numbered bubble that fans out on click.
+const clusterOpts = on => ({ maxClusterRadius: on ? 50 : 1, chunkedLoading: true, animate: !calm });
+let clustered = localStorage.getItem('clusters') !== 'off';
+let cluster = L.markerClusterGroup(clusterOpts(clustered)).addTo(map);
+function setClustered(on) {
+  clustered = on;
+  if (on) localStorage.removeItem('clusters'); else localStorage.setItem('clusters', 'off');
+  const pins = cluster.getLayers(); // the radius is fixed when the group is built, so build a new one with the same pins
+  map.removeLayer(cluster);
+  cluster = L.markerClusterGroup(clusterOpts(on)).addTo(map);
+  cluster.addLayers(pins);
+  hovered = null;
+  const b = document.getElementById('clusterbtn');
+  b.setAttribute('aria-pressed', on);
+  b.title = on ? 'Show every pin on its own' : 'Group nearby pins';
+}
+L.Control.Clusters = L.Control.extend({
+  options: { position: 'bottomright' },
+  onAdd() {
+    const bar = L.DomUtil.create('div', 'leaflet-bar');
+    bar.innerHTML = `<button type="button" class="locate" id="clusterbtn" aria-label="Group nearby pins" aria-pressed="${clustered}" ` +
+      `title="${clustered ? 'Show every pin on its own' : 'Group nearby pins'}"><span class="material-symbols-outlined" aria-hidden="true">bubble_chart</span></button>`;
+    L.DomEvent.disableClickPropagation(bar);
+    bar.firstChild.onclick = () => setClustered(!clustered);
+    return bar;
+  },
+});
+new L.Control.Clusters().addTo(map); // added after the gear, so it sits on top of it
+let items = []; // { r, key, marker, layer, text, mark, value }
+
+// Show only pins and list rows that are in a checked tier, pass every dropdown and contain every search word.
+function render() {
+  if (!keepUnstarred) unstarred.clear();
+  keepUnstarred = false;
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const on = LAYERS.map((_, i) => !!$('tiers').querySelector(`input[value="${i}"]:checked`));
+  const picks = [...$('filters').querySelectorAll('select')].map(s => [s.dataset.f, s.value]).filter(([, v]) => v);
+  const counts = LAYERS.map(() => 0);
+  const shown = [], add = [], remove = [];
+  for (const it of items) {
+    const match = words.every(w => it.text.includes(w)) && picks.every(([f, v]) => SPECIAL[f] ? SPECIAL[f](it, v) : String(it.r[f] || '').trim() === v);
+    if (match) counts[it.layer]++;
+    const visible = match && on[it.layer];
+    if (visible !== cluster.hasLayer(it.marker)) (visible ? add : remove).push(it.marker);
+    if (visible) shown.push(it);
+  }
+  cluster.removeLayers(remove); // in batches: one at a time is slow with thousands of pins
+  cluster.addLayers(add);
+  const ticked = on.flatMap((x, i) => x ? [i] : []);
+  // Keep the view in the address bar, so copying the link shares this exact view (minus the password).
+  const url = new URLSearchParams(location.search);
+  const put = (k, v) => v ? url.set(k, v) : url.delete(k);
+  put('tiers', ticked.join(','));
+  put('q', $('q').value.trim());
+  $('filters').querySelectorAll('select').forEach(s => { put(s.dataset.f.toLowerCase(), s.value); s.classList.toggle('on', !!s.value); });
+  $('tiers').querySelectorAll('.n').forEach(n => { n.textContent = counts[n.dataset.i]; });
+  const boxes = $('tiers').querySelectorAll('input[type=checkbox]');
+  // Both links while some tiers are ticked; only the one that would change something otherwise.
+  const ticks = [...boxes].filter(b => b.checked).length;
+  const [selAll, deselAll] = $('all').children;
+  selAll.hidden = ticks === boxes.length;
+  deselAll.hidden = ticks === 0;
+  filtersOn = picks.length + (ticks < boxes.length); // "In view only" stays in sight beside the button
+  setFolded(panel.classList.contains('folded'));
+  const narrowed = words.length || picks.length;
+  // List order: the Sort dropdown. `items` is already tier-then-value; the others re-sort a copy.
+  const sort = $('sort').value;
+  const miles = it => here ? here.distanceTo(it.marker.getLatLng()) / 1609.34 : 0;
+  let listed = sort === 'name' ? [...shown].sort((a, b) => a.r['Name'].localeCompare(b.r['Name'], undefined, { numeric: true }))
+    : sort === 'start' ? [...shown].sort((a, b) => when(a.r['Start Date']) - when(b.r['Start Date']) || a.i - b.i)
+    : sort === 'near' && here ? [...shown].sort((a, b) => miles(a) - miles(b))
+    : shown;
+  // "In view only": the list follows the map as it moves; the pins still show every match.
+  const inView = $('inview').checked;
+  if (inView) { const box = map.getBounds(); listed = listed.filter(it => box.contains(it.marker.getLatLng())); }
+  const total = listed.reduce((sum, it) => sum + it.value, 0); // total Project Value of what's listed
+  $('count').textContent = !on.some(Boolean) ? 'Select a tier to show projects.'
+    : !shown.length && narrowed ? 'No projects match.'
+    : inView && !listed.length ? `None of the ${shown.length} matches are on this part of the map. Zoom out or move the map.`
+    : (inView ? `${listed.length} on the map here · ${shown.length} of ${items.length} match` : `${shown.length} of ${items.length} projects`) +
+      (total ? ` · ${money(total)}` : '') + (listed.length > LIST_LIMIT ? ` · first ${LIST_LIMIT} listed` : '');
+  if (narrowed) $('count').insertAdjacentHTML('beforeend', '<button type="button" class="clear">Clear filters</button>');
+  // Nothing matches the search: offer to look it up as a place (a town or address) instead.
+  if (!shown.length && words.length && on.some(Boolean)) {
+    const q = $('q').value.trim();
+    $('count').insertAdjacentHTML('beforeend', `<button type="button" class="place" data-q="${esc(q)}">Go to “${esc(q)}” on the map</button>`);
+  }
+  put('sort', sort);
+  put('view', inView ? '1' : '');
+  history.replaceState(null, '', '?' + url);
+  $('list').innerHTML = listed.slice(0, LIST_LIMIT).map(it => rowHtml(it)).join('') +
+    (listed.length > LIST_LIMIT ? `<li class="more">${listed.length - LIST_LIMIT} more on the map. Search to narrow the list.</li>` : '');
+  return shown;
+}
+function rowHtml(it, extra) {
+  const sort = $('sort').value;
+  const meta = [sort === 'near' && here ? `${miles(it).toFixed(1)} mi` : '', sort === 'start' ? it.r['Start Date'] : '',
+    LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
+  return `<li${extra ? ' class="extra"' : ''}><button type="button" data-i="${it.i}"${it.key === picked ? ' class="selected"' : ''}><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
+      `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
+      `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
+      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.key))}</button></li>`;
+}
+
+// Zoom to fit the given pins; maxZoom keeps a single pin from zooming in to street level.
+function fit(list) {
+  const bounds = L.latLngBounds(list.map(it => it.marker.getLatLng()));
+  if (bounds.isValid()) map.fitBounds(bounds, FIT);
+  return bounds;
+}
+
+$('list').onclick = e => {
+  const s = e.target.closest('button[data-s]');
+  if (s) { toggleStar(items[s.dataset.s].key); $('list').querySelector(`[data-s="${s.dataset.s}"]`)?.focus(); return; }
+  const btn = e.target.closest('button[data-i]');
+  if (btn) goTo(items[btn.dataset.i]);
+};
+// The pin may be off screen or inside a bubble: pan/zoom until it's on its own, then show its details and make it bounce.
+function goTo(it) {
+  if (narrow.matches) setPanel(false);
+  cluster.zoomToShowLayer(it.marker, () => {
+    openDetail(it);
+    const el = it.marker.getElement()?.querySelector('.pin');
+    if (el) { el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked'); }
+  });
+}
+// Hover or keyboard focus on a list row: make its pin pop out on the map (or the bubble it's in, if clustered).
+let hovered;
+function hover(it) {
+  const m = it && cluster.getVisibleParent(it.marker); // null when the pin is filtered off the map
+  if (m === hovered) return;
+  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(hovered === pickedItem()?.marker ? 2000 : 0); }
+  hovered = m;
+  if (m) { m.getElement()?.classList.add('hovered'); m.setZIndexOffset(1000); }
+}
+const rowItem = e => { const b = e.target.closest('button[data-i]'); return b && items[b.dataset.i]; };
+$('list').addEventListener('mouseover', e => hover(rowItem(e)));
+$('list').addEventListener('focusin', e => hover(rowItem(e)));
+$('list').addEventListener('mouseleave', () => hover(null));
+$('list').addEventListener('focusout', () => hover(null));
+let timer;
+$('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => { fit(render()); suggest(); }, 120); };
+
+// Search suggestions, grouped by what matched. A project opens it; any other row searches for that name or place.
+const cityOf = a => { // "12 Main St, Bee Cave, TX 78738" → "Bee Cave, TX"
+  const parts = String(a || '').replace(/\([^)]*\)/g, '').split(',').map(x => x.trim()).filter(Boolean);
+  const st = parts.findIndex(x => /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/.test(x));
+  return st > 0 && !/\d/.test(parts[st - 1]) ? `${parts[st - 1]}, ${parts[st].slice(0, 2)}` : '';
+};
+let qopts = [], qon = -1;
+function suggest() {
+  const q = $('q').value.trim(), ql = q.toLowerCase(), box = $('qres');
+  if (q.length < 2 || document.activeElement !== $('q')) return closeSuggest();
+  const hl = t => { const i = t.toLowerCase().indexOf(ql); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
+  const on = LAYERS.map((_, i) => !!$('tiers').querySelector(`input[value="${i}"]:checked`));
+  const pool = items.filter(it => on[it.layer]); // only projects that can show on the map
+  const tally = get => { const m = new Map(); for (const it of pool) for (const v of [].concat(get(it))) if (v && v.toLowerCase().includes(ql)) m.set(v, (m.get(v) || 0) + 1);
+    return [...m].sort((a, b) => (b[0].toLowerCase().startsWith(ql) - a[0].toLowerCase().startsWith(ql)) || b[1] - a[1]).slice(0, 5); };
+  const groups = [];
+  const byName = pool.filter(it => (it.r['Name'] || '').toLowerCase().includes(ql));
+  if (byName.length) groups.push(['Projects', byName.slice(0, 5).map(it => ({ it, html: `<span class="t">${hl(it.r['Name'])}</span><span class="s">${esc(LAYERS[it.layer][0].split(' (')[0])}</span>` }))]);
+  const companies = tally(it => String(it.r['General Contractor'] || '').trim());
+  if (companies.length) groups.push(['Companies', companies.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
+  const places = tally(it => [cityOf(it.r['Address']), String(it.r['Zone'] || '').trim()]);
+  const byAddr = pool.filter(it => (it.r['Address'] || '').toLowerCase().includes(ql) && !places.some(([v]) => v.toLowerCase().includes(ql) && cityOf(it.r['Address']) === v)).slice(0, 3);
+  if (places.length || byAddr.length) groups.push(['Locations', [...places.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` })),
+    ...byAddr.map(it => ({ it, html: `<span class="t">${hl(it.r['Address'])}<span class="sub">${esc(it.r['Name'] || 'Untitled')}</span></span>` }))]]);
+  for (const [label, f] of [['Categories', 'Category'], ['Status', 'Status']]) {
+    const vals = tally(it => String(it.r[f] || '').trim());
+    if (vals.length) groups.push([label, vals.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
+  }
+  groups.push(['', [{ place: q, html: `<span class="t go">Go to “${esc(q)}” on the map</span>` }]]);
+  qopts = groups.flatMap(([, rows]) => rows); qon = -1;
+  let n = 0;
+  box.innerHTML = groups.map(([label, rows]) => (label ? `<div class="grp" role="presentation">${label}</div>` : '') +
+    rows.map(r => `<div role="option" id="qo${n}" data-n="${n++}" aria-selected="false">${r.html}</div>`).join('')).join('');
+  box.hidden = false;
+  $('q').setAttribute('aria-expanded', 'true');
+}
+function closeSuggest() { $('qres').hidden = true; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); qon = -1; }
+function pickSuggest(n) {
+  const o = qopts[n];
+  if (!o) return;
+  closeSuggest();
+  if (o.it) { $('q').blur(); return goTo(o.it); }
+  if (o.place) return findPlace(o.place);
+  $('q').value = o.v; // a company, place, category or status: search for it
+  fit(render());
+}
+$('q').addEventListener('focus', suggest);
+$('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('q')) closeSuggest(); }, 150));
+$('q').addEventListener('keydown', e => {
+  if ($('qres').hidden) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const len = qopts.length + 1; // -1 (back in the box) and each option, wrapping around
+    qon = (qon + 1 + (e.key === 'ArrowDown' ? 1 : -1) + len) % len - 1;
+    $('qres').querySelectorAll('[role=option]').forEach((el, i) => { el.classList.toggle('on', i === qon); el.setAttribute('aria-selected', i === qon); });
+    if (qon >= 0) { $('q').setAttribute('aria-activedescendant', 'qo' + qon); $('qo' + qon).scrollIntoView({ block: 'nearest' }); }
+    else $('q').removeAttribute('aria-activedescendant');
+  } else if (e.key === 'Enter' && qon >= 0) { e.preventDefault(); pickSuggest(qon); }
+  else if (e.key === 'Escape') { e.stopPropagation(); closeSuggest(); }
+});
+$('qres').addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up and the box open until the tap lands
+$('qres').addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pickSuggest(+o.dataset.n); });
+$('tiers').onchange = () => fit(render());
+$('inview').onchange = () => render();
+map.on('moveend', () => { if ($('inview').checked) render(); });
+// Names beside the pins from street level in.
+map.on('zoomend', () => map.getContainer().classList.toggle('labels', map.getZoom() >= 15));
+
+// Go to a place: looks the search text up with OpenStreetMap's free place search (only when the button is pressed),
+// clears the search so the projects around it show, and moves the map there.
+async function findPlace(q) {
+  flash(`Looking for ${q}…`);
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`);
+    const [hit] = await res.json();
+    if (!hit) return flash(`Couldn't find a place called ${q}.`);
+    $('q').value = '';
+    render();
+    const [south, north, west, east] = hit.boundingbox.map(Number);
+    map.fitBounds([[south, west], [north, east]], { maxZoom: 15 });
+    say('');
+  } catch (err) { flash("Couldn't look up places right now."); }
+}
+$('filters').onchange = () => fit(render());
+// Sorting only reorders the list, so the map stays put. "Nearest" asks for the location first if needed.
+$('sort').onchange = () => {
+  if ($('sort').value !== 'near' || here) return render();
+  whereAmI().then(render, () => { $('sort').value = ''; render(); });
+};
+// Clears the search and dropdowns; the tier boxes stay as they are.
+$('count').onclick = e => {
+  const place = e.target.closest('.place');
+  if (place) return findPlace(place.dataset.q);
+  if (!e.target.closest('.clear')) return;
+  $('q').value = '';
+  $('filters').querySelectorAll('select').forEach(s => { s.value = ''; });
+  fit(render());
+  $('q').focus();
+};
+// Select all or Deselect all tiers.
+$('all').onclick = e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  $('tiers').querySelectorAll('input[type=checkbox]').forEach(b => { b.checked = !!btn.dataset.all; });
+  fit(render());
+};
+
+// Sign in with Google: the web app only answers people whose email is on its sheet's Access tab.
+// The sign-in token lasts about an hour and is kept on this device; returning visitors are signed in again
+// automatically. CLIENT_ID is the OAuth client ID from Google Cloud; it must match the one in apps-script.gs.
+const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
+
+// The sign-in script loads in the background; only visitors who need to sign in wait for it.
+const gsiReady = new Promise((ok, fail) => {
+  if (window.google?.accounts?.id) return ok();
+  if ($('gsi').failed) return fail(new Error('no google')); // failed before this script ran
+  $('gsi').addEventListener('load', ok);
+  $('gsi').addEventListener('error', () => fail(new Error('no google')));
+});
+gsiReady.then(() => google.accounts.id.initialize({
+  client_id: CLIENT_ID, auto_select: true,
+  callback: r => { localStorage.setItem(TOKEN, r.credential); $('signin').hidden = true; gotToken?.(r.credential); },
+}), () => {});
+
+let gotToken;
+async function signIn(message) {
+  await gsiReady;
+  return new Promise(resolve => {
+    gotToken = t => { say('Loading sheet…'); resolve(t); };
+    say('');
+    $('signin-title').textContent = document.title;
+    $('signin').querySelector('.privtext').textContent = PRIVACY;
+    $('signin-msg').textContent = message;
+    $('signin').hidden = false;
+    google.accounts.id.renderButton($('gbtn'), { theme: isDark() ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
+    $('signin').focus(); // keyboard users start on the sign-in box; Tab reaches Google's button
+    google.accounts.id.prompt(); // one-tap: signs a returning visitor straight back in
+  });
+}
+
+// The gear menu. `email` is null in the demo.
+function buildAccount(email) {
+  const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
+  $('acct').innerHTML = `<div class="acts3"><button type="button" id="homebtn">TexDirt home</button><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
+    `<button type="button" id="theme"></button><button type="button" id="signout">${email ? 'Sign out' : 'Exit demo'}</button></div><p class="who2"><span id="age"></span>${email ? `Signed in as ${esc(email)}` : 'Demo: made-up sample projects.'}</p>`;
+  $('addslot').replaceWith(add);
+  $('who').textContent = 'Confidential: internal use only.';
+  $('who').hidden = false;
+  $('gearbtn').parentNode.hidden = false;
+  paintInbox();
+  // Theme button: Auto → Light → Dark. The label names the current setting.
+  const THEMES = ['', 'light', 'dark'], NAMES = { '': 'Auto', light: 'Light', dark: 'Dark' };
+  const showTheme = () => { $('theme').textContent = 'Theme: ' + NAMES[localStorage.getItem('theme') || '']; };
+  $('theme').onclick = () => {
+    const next = THEMES[(THEMES.indexOf(localStorage.getItem('theme') || '') + 1) % 3];
+    if (next) localStorage.setItem('theme', next); else localStorage.removeItem('theme');
+    applyTheme(); showTheme();
+  };
+  showTheme();
+  $('homebtn').onclick = () => { location.href = '/'; };
+  $('adminbtn').onclick = openAdmin;
+  $('signout').onclick = () => {
+    if (!email) { location.href = location.pathname; return; } localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
+}
+
+async function getData(message, first) {
+  if (DEMO) { buildAccount(null); return demoReply(); }
+  let req = first && early; // the request already started at the top of the page
+  if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
+  const res = await req;
+  const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
+  if (data?.error) {
+    localStorage.removeItem(TOKEN);
+    forgetSaved();
+    if (savedReply) { location.reload(); return new Promise(() => {}); } // take the saved copy off the screen too
+    if (data.error === 'not allowed') {
+      window.google?.accounts.id.disableAutoSelect(); // let them pick another account instead of looping
+      return getData(`${data.email} doesn't have access to the ${sheet[1]} map. Ask the map's owner to add it, or sign in with another account.`);
+    }
+    return getData('Please sign in again.');
+  }
+  if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
+  const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
+  buildAccount(email);
+  return apiReply(data);
+}
+
+// "Data as of 3 min ago": the web app caches the sheet for up to 10 minutes, so say how old this copy is.
+function showAge(updated) {
+  if (!$('age')) return; // the saved copy is drawn before the sign-in line exists
+  const mins = Math.floor((Date.now() - updated) / 60000);
+  $('age').textContent = `Data as of ${mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}
+
+// The last copy of this sheet's data stays on the device, so a signed-in visitor sees the map at once; the sheet's
+// answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
+const SAVED = `data_db_${sheet[0]}`; // not data_: the sheets' copies have no ids and would mark every project Updated
+// Saved copies, passes and change marks for every sheet.
+const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
+  'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +
+  'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
+  'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
+  'Questions about your data: ask the map\'s owner.';
+const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)(_|$)/.test(k)).forEach(k => localStorage.removeItem(k));
+
+// "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
+// A project that wasn't there is new; one whose columns changed is updated. Marks last 30 days on this device.
+const CHANGES = `changes_${sheet[0]}`, MARK_DAYS = 30;
+const keyOf = r => `${r['Name'] || r['Project Name'] || ''}|${r['Address'] || ''}`;
+function loadMarks() {
+  let marks = {};
+  try { marks = JSON.parse(localStorage.getItem(CHANGES)) || {}; } catch (e) { /* bad value: start over */ }
+  for (const k in marks) if (Date.now() - marks[k][1] > MARK_DAYS * 86400000) delete marks[k];
+  return marks; // { key: ['new' | 'updated', when noticed] }
+}
+function noteChanges(before, rows) {
+  const marks = loadMarks();
+  if (!Array.isArray(before) || !before.length || !Array.isArray(rows)) return; // first load on this device: nothing to compare
+  const old = new Map(before.map(r => [keyOf(r), JSON.stringify(r)]));
+  for (const r of rows) {
+    const k = keyOf(r), was = old.get(k);
+    if (was === undefined) marks[k] = ['new', Date.now()];
+    else if (was !== JSON.stringify(r) && marks[k]?.[0] !== 'new') marks[k] = ['updated', Date.now()];
+  }
+  try { localStorage.setItem(CHANGES, JSON.stringify(marks)); } catch (e) { /* storage full: skip the marks */ }
+}
+const rowsOf = reply => Array.isArray(reply) ? reply : reply?.rows; // newer sheet scripts send { updated, rows }, older just rows
+let savedReply = null;
+if (early) try { savedReply = JSON.parse(localStorage.getItem(SAVED)); } catch (e) { /* bad copy: ignore it */ }
+
+let ageTimer, legend;
+function trackAge(reply) {
+  clearInterval(ageTimer);
+  if (reply?.updated) { showAge(reply.updated); ageTimer = setInterval(() => showAge(reply.updated), 60000); }
+}
+
+// The Start and Show dropdowns, each only when it would do something.
+const menu = (f, label, opts, cur) => `<select data-f="${f}" aria-label="${label}">` + opts.map(([v, text]) =>
+  `<option value="${v}"${v && v === cur ? ' selected' : ''}>${text}</option>`).join('') + '</select>';
+function showMenu(cur) {
+  const changed = items.filter(it => it.mark).length, starred = items.filter(it => stars.has(it.key)).length;
+  if (!changed && !starred && cur !== 'starred') return '';
+  return menu('Show', 'Show only new or starred projects', [['', 'Any project'],
+    ...(changed ? [['new', `New or updated (${changed})`]] : []), ...(starred || cur === 'starred' ? [['starred', `Starred (${starred})`]] : [])], cur);
+}
+function special(params) {
+  return (items.some(it => isFinite(when(it.r['Start Date']))) ? menu('Start', 'Filter by start date', [['', 'Any start'],
+    ['3', 'Starts within 3 months'], ['6', 'Starts within 6 months'], ['12', 'Starts within 12 months'], ['started', 'Already started']],
+    params.get('start')) : '') + showMenu(params.get('show'));
+}
+// After starring or unstarring: update the Show dropdown's counts (it appears with the first star) and the list.
+function refreshShowMenu() {
+  const old = $('filters').querySelector('[data-f="Show"]');
+  const html = showMenu(old?.value || '');
+  if (old) old.outerHTML = html; else $('filters').insertAdjacentHTML('beforeend', html);
+  render();
+}
+
+// Builds the pins, list and filters from the sheet's rows. `again`: replacing the saved copy, so keep the
+// visitor's current view (the address bar follows it) and don't move the map.
+function show(reply, again) {
+  const data = rowsOf(reply);
+  canEdit = !!reply?.canEdit;
+  $('addrow').hidden = !canEdit;
+  trackAge(reply);
+  if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
+    say('The sheet returned no projects. Check its Master tab has an Address column.');
+    return;
+  }
+  if (again) { cluster.clearLayers(); legend?.remove(); $('tiers').querySelectorAll('label').forEach(l => l.remove()); }
+  const params = new URLSearchParams(location.search);
+  items = [];
+  const marks = loadMarks();
+  let missing = 0;
+  for (const r of data.map(normalize)) {
+    const lat = parseFloat(r.Lat), lng = parseFloat(r.Lng);
+    if (!isFinite(lat) || !isFinite(lng)) { missing++; continue; }
+    const key = keyOf(r), layer = layerFor(r), mark = marks[key]?.[0];
+    const on = key === picked; // the reload keeps the last-opened project's pin big
+    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name'], on), riseOnHover: true, title: r['Name'] || '', zIndexOffset: on ? 2000 : 0 });
+    const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
+    const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
+    marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
+    marker.on('mouseover mouseout', e => { // hovering a pin lights up its list row
+      $('list').querySelector('.extra')?.remove();
+      let row = $('list').querySelector(`[data-i="${it.i}"]`);
+      if (!row && e.type === 'mouseover') { // past the listed 200: show its row at the bottom while hovered
+        $('list').insertAdjacentHTML('beforeend', rowHtml(it, true));
+        row = $('list').querySelector(`[data-i="${it.i}"]`);
+      }
+      row?.classList.toggle('hot', e.type === 'mouseover');
+      if (e.type === 'mouseover') row?.scrollIntoView({ block: 'nearest' });
+    });
+    items.push(it);
+  }
+  // List order: tier, then biggest project value first.
+  items.sort((a, b) => a.layer - b.layer || b.value - a.value || a.r['Name'].localeCompare(b.r['Name']));
+  items.forEach((it, i) => { it.i = i; });
+  if (shownItem) { const now = items.find(it => it.key === shownItem.key); now ? openDetail(now, true) : closeDetail(); }
+
+  // One checkbox per tier that has rows (e.g. the US sheet has no facilities or contractors).
+  // Every tier starts ticked, so the map opens with all the pins. A link with ?tiers=0,2 (a shared view, or this page
+  // reloaded: the address bar keeps the ticked tiers) shows just those.
+  let saved = LAYERS.map((_, i) => i);
+  if (params.has('tiers')) saved = params.get('tiers').split(',').filter(Boolean).map(Number);
+  $('q').value = params.get('q') || '';
+  if ([...$('sort').options].some(o => o.value && o.value === params.get('sort'))) $('sort').value = params.get('sort');
+  $('inview').checked = params.get('view') === '1';
+  $('filters').innerHTML = FILTERS.map(f => {
+    const vals = [...new Set(items.map(it => String(it.r[f] || '').trim()).filter(Boolean))].sort();
+    if (vals.length < 2) return '';
+    const cur = params.get(f.toLowerCase());
+    return `<select data-f="${esc(f)}" aria-label="Filter by ${esc(f.toLowerCase())}"><option value="">Any ${esc(f.toLowerCase())}</option>` +
+      vals.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('') + '</select>';
+  }).join('') + special(params);
+  $('tiers').insertAdjacentHTML('beforeend', LAYERS.map(([label, color], i) =>
+    items.some(it => it.layer === i) ? `<label><input type="checkbox" value="${i}"${saved.includes(i) ? ' checked' : ''}>` +
+      `<span class="swatch" style="background:${color}"></span>${esc(label)}<span class="n" data-i="${i}"></span></label>` : '').join(''));
+  $('all').hidden = false;
+  // Phones: a collapsible color key on the map, since the panel with the swatches is usually closed.
+  const Legend = L.Control.extend({
+    options: { position: 'bottomleft' },
+    onAdd() {
+      const box = L.DomUtil.create('details', 'legend');
+      box.innerHTML = '<summary>Key</summary><ul>' + LAYERS.map(([label, color], i) => items.some(it => it.layer === i)
+        ? `<li><span class="swatch" style="background:${color}"></span>${esc(label)}</li>` : '').join('') + '</ul>';
+      L.DomEvent.disableClickPropagation(box);
+      return box;
+    },
+  });
+  legend = new Legend().addTo(map);
+  const shown = render();
+  if (!again) {
+    const framed = fit(shown.length ? shown : items); // nothing ticked: still frame the sheet's area
+    if (framed.isValid()) localStorage.setItem(VIEW, framed.toBBoxString());
+    if ($('sort').value === 'near') $('sort').onchange(); // a shared "nearest" link: get this viewer's location
+    // On a phone an empty map gives no clue what to do, so open the panel with the tier boxes.
+    if (!shown.length && narrow.matches) setPanel(true);
+  }
+  say(missing ? `${missing} of ${data.length} projects have no map position yet. Edit each one and give it a full address.` : '', true);
+}
+
+if (savedReply) show(savedReply);
+// A fresh reply from the sheet: mark what changed, keep a copy on this device, and show it.
+// `again`: after an edit from this page, so the map is already showing an older copy.
+function use(reply, again) {
+  if (DEMO) { show(reply, false); $('who').textContent = 'Demo: made-up sample projects.'; return; } // nothing saved on this device
+  if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin; // every load: show() is skipped when nothing changed
+  if (reply?.canAdmin) checkInbox();
+  let before = null;
+  try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
+  noteChanges(before, rowsOf(reply));
+  try { localStorage.setItem(SAVED, JSON.stringify(reply)); }
+  catch (e) { localStorage.removeItem(SAVED); } // too big for this device's storage: just don't keep a copy
+  if (!again && savedReply && JSON.stringify(rowsOf(savedReply)) === JSON.stringify(rowsOf(reply)) &&
+    !!savedReply.canEdit === !!reply.canEdit && !!savedReply.canAdmin === !!reply.canAdmin) trackAge(reply);
+  else show(reply, again || !!savedReply);
+}
+// Offline use: sw.js keeps the page, map code and viewed tiles (not the data, which has its own saved copy).
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
+  .then(reply => use(reply, false))
+  // A web app error comes back as an HTML page, so res.json() lands here too.
+  .catch(err => {
+    if (savedReply) { say("Couldn't reach the database, so this is the copy saved on this device."); return; }
+    say(err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
+      : "Couldn't load the projects. Check your connection and reload the page.");
+  });
+</script>
+</body>
+</html>

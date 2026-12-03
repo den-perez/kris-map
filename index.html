@@ -47,97 +47,24 @@
   body { font: 14px/1.4 system-ui, -apple-system, sans-serif; display: flex; color: #222; }
   #map { flex: 1; height: 100%; }
 
-  #panel { width: 340px; flex: none; height: 100%; display: flex; flex-direction: column; background: #fff;
-    border-right: 1px solid #ddd; box-sizing: border-box; z-index: 1001; }
-  #panel > *, #opts > * { margin: 0 12px; }
-  #opts { display: contents; } /* only a wrapper, so phones can fold the filters away */
-  /* Folds the filters away so the project list gets the room. */
-  #optbtn { justify-self: start; align-self: start; display: flex; align-items: center; gap: 2px; margin-top: 6px; font: inherit; font-size: 13px;
-    font-weight: 600; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
-  #optbtn:hover .label { text-decoration: underline; }
-  #optbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  #optbtn .material-symbols-outlined { font-size: 20px; transform: rotate(180deg); transition: transform .15s ease-out; }
-  #panel.folded #optbtn .material-symbols-outlined { transform: none; }
-  #panel.folded #opts { display: none; }
-  #sheet { margin-top: 12px; font: inherit; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
-  #q { width: 100%; box-sizing: border-box; margin-top: 8px; font: inherit; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; }
-  /* Search suggestions as you type, grouped: Projects, Companies, Locations, Categories, Status, then a place lookup. */
-  #qwrap { position: relative; }
-  #qres { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: min(60vh, 460px); overflow-y: auto;
-    background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 4px 0; }
-  #qres[hidden] { display: none; }
-  #qres .grp { padding: 8px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6B7680; }
-  #qres [role=option] { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
-  #qres [role=option] .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #qres [role=option] .s { color: #6B7680; font-size: 12px; white-space: nowrap; }
-  #qres [role=option] .sub { display: block; color: #6B7680; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
-  #qres [role=option].on, #qres [role=option]:hover { background: #EAF3FA; }
-  #qres mark { background: none; color: inherit; font-weight: 700; }
-  #qres .go { color: #0277BD; }
-  @media (pointer: coarse) { #qres [role=option] { min-height: 40px; align-items: center; font-size: 15px; } }
-  #q:focus, #sheet:focus { outline: 2px solid #0288D1; outline-offset: 0; }
-  /* On phones (either way up), and on desktop while the panel is hidden, the map picker sits in the map's top-left corner (placeSheet). */
-  .mapsheet #sheet { margin: 0; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
-  .mapsheet[hidden] { display: none; }
-  @media (pointer: fine) { .mapsheet #sheet { font-size: 14px; } } /* the map sets 12px; touch screens keep 16px */
-  #panel > #qwrap:first-child #q { margin-top: 12px; }
-  @media (max-width: 700px) { .mapsheet #sheet { min-height: 40px; padding: 6px 10px; } }
-  #tiers { border: 0; padding: 8px 0 4px; display: grid; gap: 2px; }
-  #tiers label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  #tiers .n { margin-left: auto; color: #666; font-variant-numeric: tabular-nums; }
-  #all { justify-self: start; display: flex; gap: 16px; }
-  #all[hidden], #all button[hidden] { display: none; }
-  #all button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; }
-  #all button:hover { text-decoration: underline; }
-  #all button:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  #addbtn:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  #count { color: #666; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #eee; font-variant-numeric: tabular-nums; }
-  #list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
-  #list button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px 1fr; gap: 2px 8px;
-    padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f2f2f2; }
-  #list button:hover, #list button:focus-visible { background: #f4f8fb; }
-  #list button.hot { background: #f4f8fb; box-shadow: inset 0 0 0 1px #B0BEC5; } /* the pin under the mouse */
-  #list button:focus-visible { outline: 2px solid #0288D1; outline-offset: -2px; }
-  #list .swatch { margin-top: 5px; }
-  #list .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; text-wrap: pretty; }
-  #list .meta { grid-column: 2; color: #666; font-size: 12px; }
-  .tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 8px; font-size: 11px; font-weight: 600;
-    background: #FFF3C4; color: #5D4300; border: 1px solid #E6C200; vertical-align: 1px; }
-  /* Yellow dot on pins of projects that are new or changed in the last 30 days. */
-  .badge { position: absolute; top: -6px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: #FFD600; border: 2px solid #263238; }
-  #list .more { padding: 10px 12px; color: #666; font-size: 13px; }
-  /* A tab on the panel's edge slides the panel away for a full-width map (on phones, the panel slides over the map). */
-  #shut { position: fixed; z-index: 1001; top: 50%; transform: translateY(-50%); left: 340px; width: 32px; height: 72px; display: grid; place-items: center;
-    padding: 0; border: 1px solid #ddd; border-left: 0; border-radius: 0 6px 6px 0; background: #fff; color: #444; cursor: pointer;
-    box-shadow: 1px 1px 3px rgba(0,0,0,.15); transition: left .2s cubic-bezier(.2, .8, .2, 1); }
-  #shut:hover { background: #f4f4f4; }
-  #shut:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; }
-  #shut .material-symbols-outlined { font-size: 26px; }
-  #panel { transition: margin-left .2s cubic-bezier(.2, .8, .2, 1); }
-  #panel.shut { margin-left: -340px; }
-  #panel.shut ~ #shut { left: 0; }
-  #panel.shut ~ #shut .material-symbols-outlined { transform: rotate(180deg); }
+    :root {
+      --color-tier-1: #D55E00;
+      --color-tier-2: #E69F00;
+      --color-tier-3: #009E73;
+      --color-tier-4: #0072B2;
+      --color-link: #0277BD;
+      --color-text: #222222;
+      --color-text-secondary: #666666;
+      --color-border: #cccccc;
+      --color-bg-panel: #ffffff;
+    }
 
-  @media (max-width: 700px) {
-    #panel { position: fixed; inset: 0 auto 0 0; width: min(calc(100vw - 72px), 340px); transform: translateX(-100%);
-      transition: transform .2s cubic-bezier(.2, .8, .2, 1); box-shadow: 2px 0 8px rgba(0,0,0,.2); }
-    #panel.open { transform: none; }
-    #panel.shut { margin-left: 0; }
-    /* The tab rides the panel's edge: at the screen's left when closed, beside the panel when open. */
-    #panel ~ #shut { left: 0; }
-    #panel.open ~ #shut { left: min(calc(100vw - 72px), 340px); }
-    #panel ~ #shut .material-symbols-outlined { transform: rotate(180deg); }
-    #panel.open ~ #shut .material-symbols-outlined { transform: none; }
-    /* Bigger tap targets for the tier filters. */
-    #tiers { gap: 0; }
-    #tiers label { min-height: 40px; gap: 10px; font-size: 15px; }
-    #tiers input[type=checkbox] { width: 20px; height: 20px; margin: 0; }
-    #tiers .swatch { width: 12px; height: 12px; }
-    #all button { font-size: 15px; padding: 8px 0; }
-    #optbtn { min-height: 44px; margin-top: 0; font-size: 15px; }
-    #listtools { min-height: 44px; font-size: 15px; }
-    #listtools input { width: 18px; height: 18px; margin: 0; }
-  }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--color-text);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
 
   #status { position: absolute; z-index: 1000; left: 50%; bottom: 24px; transform: translateX(-50%);
     background: #fff; padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -283,319 +210,407 @@
   #panel { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #status { bottom: calc(24px + env(safe-area-inset-bottom)); }
 
-  /* Dark mode follows the phone or computer setting unless the footer's Theme button picks one (html gets class "dark"). Pins and cluster bubbles keep their colors; the street map is
-     inverted and dimmed (satellite stays as it is). Text pairs are 4.5:1 or better on these surfaces. */
-  html.dark { color-scheme: dark; }
-  html.dark body { color: #E8EAED; background: #15191C; }
-  html.dark #panel { background: #1E2327; border-right-color: #3B444B; }
-  html.dark #sheet,
-  html.dark #q,
-  html.dark #filters select,
-  html.dark #sort,
-  html.dark #detail form input,
-  html.dark #detail form textarea {
-    background: #262C31; color: #E8EAED; border-color: #3B444B; }
-  html.dark #filters select.on { background: #1C3A50; border-color: #5CC2F5; }
-  html.dark #tiers .n,
-  html.dark #count,
-  html.dark #list .meta,
-  html.dark #list .more,
-  html.dark #who,
-  html.dark #sortrow,
-  html.dark #detail dt,
-  html.dark #detail form label,
-  html.dark #detail form .msg { color: #A7B0B7; }
-  html.dark #listtools { color: #C9CED3; }
-  html.dark #count { border-bottom-color: #2E353A; }
-  html.dark #who { border-top-color: #2E353A; }
-  html.dark #signin { background: rgba(18, 22, 25, .85); }
-  html.dark #signin .legal { border-top-color: #3B444B; }
-  html.dark #signin img { background: #fff; padding: 10px; } /* the logo's navy needs a light backing */
-  html.dark #signin .legal, html.dark .priv { color: #A8B0B6; }
-  html.dark .priv summary { color: #5CC2F5; }
-  html.dark #qres { background: #1E2327; border-color: #3B444B; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
-  html.dark #qres .grp, html.dark #qres .s, html.dark #qres .sub { color: #A7B0B7; }
-  html.dark #qres [role=option].on, html.dark #qres [role=option]:hover { background: #2A3238; }
-  html.dark #qres .go { color: #5CC2F5; }
-  html.dark .mcard { background: #1E2327; color: #C9CED3; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
-  html.dark .mcard button, html.dark .privbtn { color: #5CC2F5; }
-  html.dark #acct .acts3 button:hover, html.dark #acct .acts3 button:focus-visible { background: #2A3238; }
-  html.dark #acct .who2 { border-top-color: #2E353A; color: #A7B0B7; }
-  html.dark #list button { border-bottom-color: #2A3035; }
-  html.dark #list button:hover,
-  html.dark #list button.hot,
-  html.dark #list button:focus-visible,
-  html.dark #list button.lstar:hover,
-  html.dark #list button.lstar:focus-visible { background: #2A3238; }
-  html.dark #list button.selected { background: #1C3A50; box-shadow: inset 0 0 0 1px #3D7FB0; }
-  html.dark #list button.lstar { color: #9AA3AA; }
-  html.dark #list button.lstar.on,
-  html.dark #list button.lstar:hover,
-  html.dark #list button.lstar:focus-visible,
-  html.dark #detail .star { color: #F2C94C; }
-  html.dark #optbtn,
-  html.dark #all button,
-  html.dark #addbtn,
-  html.dark #who button,
-  html.dark #count .place,
-  html.dark #count .clear,
-  html.dark #detail .back,
-  html.dark .acts2 button,
-  html.dark #detail form .cancel,
-  html.dark #detail dd a,
-  html.dark .leaflet-control-attribution a { color: #5CC2F5; }
-  html.dark .acts2 .del,
-  html.dark #detail form .msg.err { color: #EF9A9A; }
-  html.dark #optbtn:focus-visible,
-  html.dark #all button:focus-visible,
-  html.dark #addbtn:focus-visible,
-  html.dark #list button:focus-visible,
-  html.dark #shut:focus-visible,
-  html.dark .basemap:focus-visible,
-  html.dark .locate:focus-visible,
-  html.dark #q:focus,
-  html.dark #sheet:focus,
-  html.dark #sort:focus,
-  html.dark #filters select:focus { outline-color: #5CC2F5; }
-  html.dark #shut,
-  html.dark #status,
-  html.dark #signin .card,
-  html.dark .legend,
-  html.dark .basemap,
-  html.dark .locate,
-  html.dark .leaflet-bar a {
-    background: #262C31; color: #E8EAED; border-color: #3B444B; }
-  html.dark #shut:hover,
-  html.dark .basemap:hover,
-  html.dark .locate:hover,
-  html.dark .leaflet-bar a:hover { background: #2F363C; }
-  html.dark .leaflet-bar a { border-bottom-color: #3B444B; }
-  html.dark .leaflet-bar a.leaflet-disabled { background: #22272B; color: #6B747B; }
-  html.dark .leaflet-container { background: #15191C; }
-  html.dark .leaflet-container .leaflet-control-attribution { background: rgba(30, 35, 39, .8); color: #A7B0B7; }
-  html.dark .plabel { background: rgba(38, 44, 49, .92); color: #E8EAED; }
-  html.dark .swatch { border-color: rgba(255, 255, 255, .45); } /* the near-black Contractors dot needs an edge here */
-  html.dark .streets { filter: invert(1) hue-rotate(180deg) saturate(.3) brightness(.85) contrast(.9); }
-  /* Project details (openDetail): over the side panel on desktop, a bottom sheet on phones. */
-  #detail { position: fixed; z-index: 1001; inset: 0 auto 0 0; width: 340px; box-sizing: border-box; overflow-y: auto;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); background: #fff; }
-  @media (min-width: 701px) { #detail { border-right: 1px solid #ddd; } }
-  #detail[hidden], #detail .grab, #detail .x, #detail .more { display: none; }
-  #detail .dtop { padding: 10px 16px 0; }
-  #detail .back { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 4px 0; cursor: pointer; }
-  #detail .back:hover, .acts2 button:hover { text-decoration: underline; }
-  #dbody { padding: 4px 16px 16px; }
-  #dname { margin: 6px 0 8px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
-  #dname:focus { outline: none; } /* focused so screen readers start here; it isn't a control */
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-  .chip { padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
-  .chip.st { background: #ECEFF1; color: #37474F; }
-  .facts { margin: 0 0 14px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .acts { display: flex; gap: 8px; margin: 0 0 16px; }
-  .acts .go { flex: 1; display: grid; place-items: center; min-height: 40px; border-radius: 6px; background: #0277BD; color: #fff; font-weight: 600; text-decoration: none; }
-  .acts .go:hover { background: #01579B; }
-  .acts .star { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; color: #8D6E00;
-    background: #fff; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
-  .acts .star .material-symbols-outlined { font-size: 20px; }
-  #detail dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 14px; }
-  #detail dl .wide { grid-column: 1 / -1; }
-  #detail dt { color: #666; font-size: 12px; }
-  #detail dd { margin: 0; overflow-wrap: anywhere; }
-  #detail dd a { color: #0277BD; }
-  .notes { margin: 0 0 14px; padding: 10px 12px; background: #F5F7F8; border-radius: 6px; white-space: pre-line; text-wrap: pretty; }
-  .acts2 { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
-  .acts2 button { font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 6px 0; cursor: pointer; }
-  .acts2 .del { color: #C62828; }
-  .acts2 button:disabled { opacity: .6; cursor: default; }
-  #detail button:focus-visible, #detail a:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  @media (max-width: 700px) {
-    #detail { inset: auto 0 0 0; width: auto; max-height: 88%; padding-top: 0; padding-right: env(safe-area-inset-right);
-      border-radius: 12px 12px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, .2); }
-    #detail .back { display: none; }
-    #detail .grab { display: block; width: 100%; height: 28px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
-    #detail .grab span { display: block; width: 40px; height: 5px; margin: 0 auto; border-radius: 3px; background: #C4C9CD; }
-    #detail .dtop { position: absolute; top: 4px; right: 4px; padding: 0; }
-    #detail .x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #555; cursor: pointer; }
-    #dbody { padding-top: 0; }
-    #dname { margin-top: 0; margin-right: 40px; }
-    #detail:not(.full) .rest { display: none; }
-    #detail:not(.full) .more { display: block; width: 100%; min-height: 44px; margin-top: -8px; font: inherit; font-weight: 600; color: #0277BD;
-      background: none; border: 0; cursor: pointer; }
-    .acts .go, .acts .star { min-height: 44px; }
-    .acts2 button { padding: 12px 0; }
-    #status { z-index: 1002; } /* messages like "Address copied." show above the sheet */
-    #detail:not([hidden]) ~ #status.note { display: none; } /* ...but a standing note would block it */
-    #panel { z-index: 1003; } /* ...but the open list covers them, like the panel does on desktop (the sign-in box, later in the page, still covers it) */
-  }
-  html.dark #detail { background: #1E2327; border-color: #3B444B; }
-  html.dark .chip.st { background: #2F363C; color: #C9CED3; }
-  html.dark .acts .star { background: #262C31; border-color: #3B444B; }
-  html.dark .notes { background: #262C31; }
-  html.dark #detail .grab span { background: #5B646B; }
-  html.dark #detail .x { color: #A7B0B7; }
-  html.dark #detail .more { color: #5CC2F5; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  /* Admin page (admins only): who can open the maps, and as what. */
-  #admin { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    border: 0; box-sizing: border-box; background: #fff; color: inherit; }
-  #admin[open] { display: flex; flex-direction: column; }
-  #admin .atop { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #ddd; }
-  #admin h2 { margin: 0; font-size: 18px; }
-  #admin .abody { flex: 1; min-height: 0; overflow-y: auto; }
-  #admin .people { max-width: 560px; min-width: 0; box-sizing: border-box; margin: 0 auto; padding: 12px 16px; border: 0; }
-  #admin h3 { margin: 0 0 8px; font-size: 14px; }
-  #admin .add label { display: block; margin-bottom: 8px; color: #666; font-size: 12px; }
-  #admin .add input[type=email] { display: block; box-sizing: border-box; width: 100%; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
-  #admin select { display: block; margin-top: 2px; font: inherit; font-size: 13px; color: #222; padding: 5px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
-  #admin .save { font: inherit; font-weight: 600; color: #fff; background: #0277BD; border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
-  #admin fieldset:disabled .save { opacity: .6; cursor: default; }
-  #admin .msg { min-height: 1.4em; margin: 8px 0 0; color: #666; }
-  #admin .msg.err { color: #C62828; }
-  #admin .users { list-style: none; padding: 0; margin: 4px 0 12px; }
-  #admin .users li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
-  #admin .users .em { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  #admin .users select { margin: 0; }
-  #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
-  #admin .users button { color: #C62828; }
-  #admin .close { font-weight: 600; }
-  #admin .hint { color: #666; font-size: 12px; margin: 0; }
-  #admin button:focus-visible, #admin select:focus-visible, #admin input:focus-visible { outline: 2px solid #0288D1; outline-offset: 2px; border-radius: 4px; }
-  @media (pointer: coarse) { #admin .add input[type=email], #admin select { font-size: 16px; } #admin .save, #admin .close, #admin .users button, #admin select { min-height: 44px; } }
-  html.dark #admin { background: #1E2327; }
-  html.dark #admin .atop, html.dark #admin .users li { border-color: #3B444B; }
-  html.dark #admin .add input[type=email], html.dark #admin select { background: #262C31; color: #E8EAED; border-color: #3B444B; }
-  html.dark #admin .add label, html.dark #admin .msg, html.dark #admin .hint { color: #A7B0B7; }
-  html.dark #admin .close { color: #5CC2F5; }
-  html.dark #admin .users button, html.dark #admin .msg.err { color: #EF9A9A; }
-  html.dark #admin button:focus-visible, html.dark #admin select:focus-visible, html.dark #admin input:focus-visible { outline-color: #5CC2F5; }
-</style>
-<script>
-// Not inside other sites' pages: a framed map could trick an admin into clicking (GitHub Pages can't send frame headers).
-if (window.top !== window.self) document.documentElement.style.display = 'none';
-// Theme: '' follows the device, or 'light' / 'dark' from the footer's Theme button. Runs before the page draws, so no flash.
-const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => (localStorage.getItem('theme') || (darkQuery.matches ? 'dark' : 'light')) === 'dark';
-const applyTheme = () => document.documentElement.classList.toggle('dark', isDark());
-applyTheme();
-darkQuery.addEventListener('change', applyTheme);
-</script>
+    .btn-primary {
+      background-color: #E8742C;
+      color: #0E2236;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out, transform 0.1s ease-out;
+    }
+
+    .btn-primary:hover { background-color: #F08A47; }
+    .btn-primary:active, .btn-ghost:active { transform: translateY(1px); }
+
+    .btn-ghost {
+      color: white;
+      border: 1px solid #8FA6BD;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.1s ease-out;
+    }
+    .btn-ghost:hover { background-color: rgba(255,255,255,.1); border-color: white; }
+
+    a:focus-visible { outline: 2px solid #E8742C; outline-offset: 2px; }
+    ::selection { background: #E8742C; color: #0E2236; }
+
+    .hero-bg { background-color: #16324F; background-image:
+      url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"),
+      radial-gradient(60% 70% at 100% 100%, rgba(232,116,44,.22), transparent 70%),
+      linear-gradient(155deg, #1F4468 0%, #16324F 45%, #0E2236 100%);
+      background-size: 600px 400px, auto, auto; }
+    .topo { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='%2316324F' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"); background-size: 600px 400px; }
+    .tile { transition: border-color .2s ease-out, background-color .2s ease-out; }
+    .topo-dark { background-image: radial-gradient(circle at 80% 20%, rgba(255,255,255,.16) 0 70px, transparent 71px), radial-gradient(circle at 15% 90%, rgba(255,255,255,.1) 0 50px, transparent 51px); }
+    .tile:hover { border-color: #E8742C; background-color: #FDEBDD; }
+
+    /* Hero sequence: text rises, pins drop one by one, then the card slides in. */
+    @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-16px) scale(.6); } to { opacity: 1; transform: none; } }
+    @keyframes card { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .rise { animation: rise .6s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d); }
+    .pinlayer { position: absolute; inset: 0; }
+    .pinwrap { position: absolute; width: 28px; height: 34px; margin: -34px 0 0 -14px; transform-origin: center bottom; }
+    .pin { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); box-sizing: border-box; }
+    .pin iconify-icon { transform: rotate(45deg); font-size: 17px; }
+    .bubble { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(55,71,79,.22); display: grid; place-items: center; }
+    .bubble b { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #263238; box-shadow: inset 0 0 0 2px #455A64; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+    .hero-pins > * { animation: drop .5s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(.4s + var(--i) * 70ms); }
+    .card-in { animation: card .6s cubic-bezier(.16,1,.3,1) both; animation-delay: 1.4s; }
+    @media (prefers-reduced-motion: reduce) {
+      .rise, .hero-pins > *, .card-in { animation-name: fade; animation-duration: .3s; animation-delay: 0s; }
+      .btn-primary:active, .btn-ghost:active { transform: none; }
+    }
+
+    .btn-secondary {
+      background-color: white;
+      color: var(--color-link);
+      border: 1px solid var(--color-link);
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out;
+    }
+
+    .btn-secondary:hover {
+      background-color: #f0f7fb;
+    }
+
+    .map-pin {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    /* Scroll reveals. Hidden only when the script below adds .anim, so a failed script never hides content; each section has its own motion. */
+    .anim [data-reveal] { opacity: 0; transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .8s cubic-bezier(.16,1,.3,1), clip-path .9s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0s); }
+    .anim [data-reveal].in { opacity: 1; transform: none; filter: none; clip-path: inset(0); }
+    .anim [data-reveal=up] { transform: translateY(24px); }
+    .anim [data-reveal=left] { transform: translateY(28px); }
+    .anim [data-reveal=right] { transform: translateY(28px); }
+    @media (min-width: 768px) {
+      .anim [data-reveal=left] { transform: translateX(-56px); }
+      .anim [data-reveal=right] { transform: translateX(56px); }
+    }
+    .anim [data-reveal=pop] { transform: translateY(20px) scale(.85); }
+    .anim [data-reveal=wipe] { clip-path: inset(100% 0 0 0); transform: translateY(16px); }
+    .anim [data-reveal=blur] { filter: blur(8px); transform: translateX(-20px); }
+    .anim [data-reveal=zoom] { transform: scale(.94); }
+    .topo { background-position: 0 var(--py, 0px); }
+    /* Hero fills the first screen at load, then eases down to its natural height on the first scroll (script at the bottom). */
+    .hero-tall #hero { min-height: calc(100svh - 60px); display: flex; flex-direction: column; justify-content: center; transition: min-height .9s cubic-bezier(.16,1,.3,1); }
+    .hero-tall #hero > div { width: 100%; }
+    @media (min-width: 768px) { .hero-tall #hero { min-height: calc(100svh - 72px); } }
+    #contact { scroll-margin-top: 72px; }
+    .cf-input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222; }
+    .cf-input:focus { outline: 2px solid #0288D1; outline-offset: 0; border-color: #0288D1; }
+    .cf-input[aria-invalid=true] { border-color: #C62828; }
+    #cf-submit:disabled { opacity: .6; cursor: default; }
+  </style>
+  <link rel="stylesheet" href="tailwind.css"> <!-- built from this page's classes: npx tailwindcss@3.4.17 -i in.css -o tailwind.css --minify, in.css = the three @tailwind lines -->
 </head>
 <body>
-<h1 class="sr-only">Projects map</h1>
-<aside id="panel" aria-label="Projects">
-  <select id="sheet" aria-label="Choose sheet"></select>
-  <div id="qwrap"><input id="q" type="search" placeholder="Search name, contractor, address…" aria-label="Search projects" autocomplete="off"
-    role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qres"><div id="qres" role="listbox" aria-label="Search suggestions" hidden></div></div>
-  <div id="optrow">
-    <button id="optbtn" type="button" aria-controls="opts" aria-expanded="true"><span class="material-symbols-outlined" aria-hidden="true">expand_more</span><span class="label">Hide filters</span></button>
-    <label id="listtools" title="List only the projects in the part of the map on screen"><input type="checkbox" id="inview"> In view only</label>
-  </div>
-  <div id="opts">
-  <div id="filters"></div>
-  <fieldset id="tiers" aria-label="Show tiers"><div id="all" hidden><button type="button" data-all="1">Select all</button><button type="button" data-all="">Deselect all</button></div></fieldset>
-  <label id="sortrow">Sort <select id="sort">
-    <option value="">Tier, then value</option>
-    <option value="name">Name</option>
-    <option value="start">Start date</option>
-    <option value="near">Nearest to me</option>
-  </select></label>
-  </div>
-  <div id="addrow" hidden><button type="button" id="addbtn">Add project</button></div><!-- moved into the gear menu (getData) -->
-  <div id="count" aria-live="polite"></div>
-  <ol id="list"></ol>
-  <div id="who" hidden></div>
-</aside>
-<button id="shut" type="button" aria-controls="panel"><span class="material-symbols-outlined" aria-hidden="true">chevron_left</span></button>
-<section id="detail" hidden aria-labelledby="dname">
-  <button type="button" class="grab" aria-label="Show all details" aria-expanded="false"><span></span></button>
-  <div class="dtop"><button type="button" class="back">← Back to the list</button><button type="button" class="x" aria-label="Close details"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>
-  <div id="dbody"></div>
-</section>
-<main id="map" aria-label="Map of projects"></main>
-<div id="status" role="status">Loading sheet…</div>
-<div id="signin" hidden role="dialog" aria-modal="true" aria-labelledby="signin-title" aria-describedby="signin-msg" tabindex="-1">
-  <div class="card">
-    <img src="logo.png" alt="TexDirt, Texas Earthwork" width="150" height="194">
-    <h1 id="signin-title">Projects Map</h1>
-    <p id="signin-msg"></p>
-    <div id="gbtn"></div>
-    <p class="legal">Confidential: for the sales team's internal use only. Please don't share project details outside the team.</p>
-    <details class="priv"><summary>Privacy</summary><p class="privtext"></p></details>
-  </div>
-</div>
-<dialog id="admin" aria-labelledby="admin-title">
-  <div class="atop"><h2 id="admin-title">Admin</h2><button type="button" class="close">Close</button></div>
-  <div class="abody">
-    <fieldset class="people">
-      <h3>People who can open the maps</h3>
-      <form class="add">
-        <label>Google email<input name="email" type="email" required autocomplete="off"></label>
-        <label>Access<select name="role"><option value="viewer">Viewer: sees the projects</option><option value="editor">Editor: can also add, edit and delete</option><option value="admin">Admin: can also open this page</option></select></label>
-        <button class="save">Add</button>
-      </form>
-      <p class="msg" aria-live="polite"></p>
-      <ul class="users"></ul>
-      <p class="hint">Access covers every map. People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
-    </fieldset>
-  </div>
-</dialog>
-<script>
-// Maps in the switcher: [key used in ?sheet=, label]. The first one is the default. Labels are replaced by the
-// database's map names once it answers.
-const SHEETS = [
-  ['us',     'US'],
-  ['texas', 'Texas'],
-];
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mockmap" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+<rect width="600" height="400" fill="#EAEFEA"/><rect x="20" y="30" width="150" height="90" rx="4" fill="#DDE6DD"/><rect x="380" y="200" width="190" height="130" rx="4" fill="#DDE6DD"/><rect x="60" y="230" width="120" height="110" rx="4" fill="#E3E9E3"/>
+<path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
+<g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
 
-const params = new URLSearchParams(location.search);
-const sheet = SHEETS.find(s => s[0] === (params.get('sheet') === 'austin' ? 'texas' : params.get('sheet'))) || SHEETS[0];
-// Settings that point the map elsewhere (?api=) work only on this computer: on the live site a crafted link
-// could send the visitor's sign-in to someone else's server.
-const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-const TOKEN = 'mapToken';
-const claims = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
-const fresh = t => t && claims(t).exp * 1000 > Date.now() + 60000; // a minute of slack for the round trip
-// After a Google sign-in the sheet's script hands out its own 7-day pass, renewed daily, so visitors stay signed in.
-// Each sheet makes its own. A pass is "<base64 {e: email, x: expiry}>.<signature>"; only the script can check the signature.
-const PASS = 'pass';
-const passClaims = p => claims('.' + String(p).split('.')[0]);
-const passOk = p => p && passClaims(p).x * 1000 > Date.now() + 60000;
-// What to send the web app: the pass if it's still good, else a fresh Google sign-in, else null (must sign in).
-const credential = () => passOk(localStorage.getItem(PASS)) ? ['pass', localStorage.getItem(PASS)]
-  : fresh(localStorage.getItem(TOKEN)) ? ['token', localStorage.getItem(TOKEN)] : null;
-// The web app takes a few seconds to answer, so a signed-in visitor's request starts now, while the map scripts load.
-// ?api= points at a local copy of the API (npx wrangler dev in api/), honored only on this computer.
-const API = (local && params.get('api')) || 'https://api.texdirt.com', COMPANY = 'demo';
-const apiUrl = (path = '') => `${API}/projects${path}?company=${COMPANY}&map=${sheet[0]}`;
-const apiGet = ([, value]) => fetch(apiUrl(), { headers: { Authorization: 'Bearer ' + value } });
-const early = credential() && apiGet(credential());
-// API column → the sheet column name the page shows.
-const API_COLS = { name: 'Name', record_type: 'Record Type', category: 'Category', tier: 'Tier / Priority', status: 'Status',
-  zone: 'Zone', address: 'Address', start_date: 'Start Date', end_date: 'End Date', general_contractor: 'General Contractor',
-  value_usd: 'Project Value', notes: 'Notes', lat: 'Lat', lng: 'Lng' };
-// Whole dollars → the sheets' style: 165000000000 → "165B", 999300000 → "999.3M", 500000 → "0.5M", 253 → "253".
-const apiMoney = n => n == null ? '' : n >= 1e9 ? +(n / 1e9).toPrecision(12) + 'B' : n >= 1e4 ? +(n / 1e6).toPrecision(12) + 'M' : String(n);
-// Map names come from the database's maps table, so renaming one there renames it here. Kept on this device so the
-// next visit starts with them; each load refreshes them. Maps the database has that aren't in SHEETS are left out.
-const apiNames = names => { for (const s of SHEETS) if (names[s[0]]) s[1] = names[s[0]]; };
-try { apiNames(JSON.parse(localStorage.getItem('mapNames')) || {}); } catch (e) { /* none saved yet */ }
-function apiMaps(maps) {
-  const names = Object.fromEntries(maps.map(m => [m.key, m.name]));
-  localStorage.setItem('mapNames', JSON.stringify(names));
-  if (SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
-  apiNames(names); // the switcher, title and phone button were drawn with the old names
-  $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
-  document.title = `${sheet[1]} Projects Map`;
-}
-const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
-  const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
-  for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
-  return r;
-}) });
+
+</symbol></svg>
+  <div class="min-h-screen bg-white" data-sd-id="1">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white border-b border-[#ddd] h-[60px] md:h-[72px]" data-sd-id="2">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between" data-sd-id="3">
+        <div class="flex items-center gap-8" data-sd-id="4">
+          <a href="/" id="nav-logo-link" class="flex items-center" data-sd-id="5">
+            <img src="logo.png" alt="TexDirt Logo" class="h-10 md:h-12 w-auto" data-sd-id="6">
+          </a>
+          <div class="hidden lg:flex items-center gap-6" data-sd-id="7">
+            <a href="#features" id="nav-features-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="9">Features</a>
+            <a href="#how-it-works" id="nav-how-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="8">How it works</a>
+            <a href="#faq" id="nav-faq-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="10">FAQ</a>
+          </div>
+        </div>
+        <div class="flex items-center gap-4" data-sd-id="11">
+          <a href="map" id="nav-cta-link" class="btn-primary text-[14px]" data-sd-id="13">Open the map</a>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero" class="hero-bg pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center" data-sd-id="15">
+        <div class="max-w-xl" data-sd-id="16">
+          <h1 class="rise text-4xl md:text-5xl font-bold tracking-tight text-white mb-6 leading-[1.15]" style="--d:0ms" data-sd-id="17">
+            Find every major construction project in Texas.
+          </h1>
+          <p class="rise text-lg text-[#C9D6E3] mb-8 leading-relaxed" style="--d:80ms" data-sd-id="18">
+            TexDirt maps active excavation, site-work, and dirt projects. Get direct owner contacts, GC information, and project values before anyone else.
+          </p>
+          <div class="rise flex flex-col sm:flex-row gap-4" style="--d:160ms" data-sd-id="19">
+            <a href="map" id="hero-primary-cta" class="btn-primary min-w-[200px]" data-sd-id="20">Open the map</a>
+            <a href="#contact" id="hero-secondary-cta" class="btn-ghost min-w-[200px]" data-sd-id="21">Request access</a>
+          </div>
+        </div>
+        
+        <!-- Map Mockup -->
+        <div class="relative bg-slate-100 rounded-lg overflow-hidden border border-[#ccc] shadow-xl aspect-[4/3]" data-sd-id="22">
+          <svg class="absolute inset-0 w-full h-full" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of project pins in four value-tier colors">
+<rect width="600" height="400" fill="#EAEFEA"/><rect x="20" y="30" width="150" height="90" rx="4" fill="#DDE6DD"/><rect x="380" y="200" width="190" height="130" rx="4" fill="#DDE6DD"/><rect x="60" y="230" width="120" height="110" rx="4" fill="#E3E9E3"/>
+<path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
+<g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
+
+
+</svg>
+          <div class="pinlayer hero-pins"></div>
+
+          <!-- Project Detail Card Overlay -->
+          <div class="card-in absolute top-6 right-6 w-72 bg-white shadow-2xl rounded border border-[#ddd] p-4 z-10" data-sd-id="33">
+            <div class="flex justify-between items-start mb-3" data-sd-id="34">
+              <span class="px-2 py-0.5 bg-[#FFF3C4] text-[#5D4300] text-[12px] font-semibold rounded" data-sd-id="35">New</span>
+              <iconify-icon icon="material-symbols:star-outline" class="text-[#757575] text-xl"></iconify-icon>
+            </div>
+            <p class="text-[15px] font-bold text-[#222] mb-1" data-sd-id="36">North Houston Logistics Center</p>
+            <p class="text-[13px] text-[#666] mb-3" data-sd-id="37">Excavation &amp; Utilities</p>
+            <div class="space-y-2 border-t border-[#eee] pt-3" data-sd-id="38">
+              <div data-sd-id="39">
+                <span class="text-[12px] text-[#666] uppercase block" data-sd-id="40">Value Tier</span>
+                <span class="text-[15px] font-semibold text-[#D55E00]" data-sd-id="41">$1B+ (Tier 1)</span>
+              </div>
+              <div data-sd-id="42">
+                <span class="text-[12px] text-[#666] uppercase block" data-sd-id="43">Primary GC</span>
+                <span class="text-[15px] font-semibold" data-sd-id="44">Texas Earthwork Co.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="topo py-24 px-4" data-sd-id="56">
+      <div class="max-w-7xl mx-auto space-y-24" data-sd-id="57">
+        <!-- Feature 1 -->
+        <div class="flex flex-col md:flex-row items-center gap-16" data-sd-id="58">
+          <div class="md:w-1/2 space-y-6" data-sd-id="59">
+            <div class="w-12 h-12 bg-[#0277BD]/10 rounded-lg flex items-center justify-center" data-sd-id="60">
+              <iconify-icon icon="material-symbols:map-outline" class="text-2xl text-[#0277BD]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="61">Map every project by value tier</h2>
+            <p class="text-[#666] text-lg" data-sd-id="62">
+              Visualize the landscape of Texas construction. Tiers are color-coded from $100M up to $1B+ so you can prioritize the projects that move the needle for your business.
+            </p>
+          </div>
+          <div class="md:w-1/2 rounded-xl aspect-video border border-[#ddd] bg-[#16324F] flex items-center justify-center p-6">
+            <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm p-5">
+              <h3 class="text-[12px] uppercase text-[#666] mb-4">Key</h3>
+              <ul class="space-y-4">
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#D55E00"><iconify-icon icon="material-symbols:warehouse" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 1</span><span class="ml-auto text-[14px] text-[#666] text-right">$1B+</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#E69F00"><iconify-icon icon="material-symbols:bolt" style="color:#212121"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 2</span><span class="ml-auto text-[14px] text-[#666] text-right">$500M–1B</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#009E73"><iconify-icon icon="material-symbols:water-drop" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 3</span><span class="ml-auto text-[14px] text-[#666] text-right">$100–500M</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#0072B2"><iconify-icon icon="material-symbols:corporate-fare" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 4</span><span class="ml-auto text-[14px] text-[#666] text-right">Smaller or no value listed</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature 2 -->
+        <div class="flex flex-col md:flex-row-reverse items-center gap-16" data-sd-id="65">
+          <div class="md:w-1/2 space-y-6" data-sd-id="66">
+            <div class="w-12 h-12 bg-[#009E73]/10 rounded-lg flex items-center justify-center" data-sd-id="67">
+              <iconify-icon icon="material-symbols:filter-alt-outline" class="text-2xl text-[#009E73]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="68">Filter by tier, category, and status</h2>
+            <p class="text-[#666] text-lg" data-sd-id="69">
+              Don't waste time on irrelevant leads. Drill down by project type (Excavation, Concrete, Utilities) or lifecycle status to find exactly what fits your crew's capacity.
+            </p>
+          </div>
+          <div class="md:w-1/2 bg-[#00795A] rounded-xl aspect-video border border-[#ddd] flex items-center justify-center p-6">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-5">
+              <div class="flex items-center justify-between mb-4"><span class="text-[14px] font-semibold text-[#0277BD]">Hide filters</span><span class="text-[12px] text-[#666]">3 on</span></div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Category: Healthcare"><span><span class="text-[#666]">Category: </span><span class="font-semibold text-[#222]">Healthcare</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Start: Starts within 6 months"><span><span class="text-[#666]">Start: </span><span class="font-semibold text-[#222]">Starts within 6 months</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Show: New or updated"><span><span class="text-[#666]">Show: </span><span class="font-semibold text-[#222]">New or updated</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-white border-[#ccc] text-[14px]" role="img" aria-label="Status: Any status"><span><span class="text-[#666]">Status: </span><span class="font-semibold text-[#222]">Any status</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature 3 -->
+        <div class="flex flex-col md:flex-row items-center gap-16" data-sd-id="75">
+          <div class="md:w-1/2 space-y-6" data-sd-id="76">
+            <div class="w-12 h-12 bg-[#E69F00]/10 rounded-lg flex items-center justify-center" data-sd-id="77">
+              <iconify-icon icon="material-symbols:person-search-outline" class="text-2xl text-[#E69F00]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="78">Direct access to decision makers</h2>
+            <p class="text-[#666] text-lg" data-sd-id="79">
+              We provide the owner, general contractor, and direct contact details for every listing. Star projects to save them for later and track your outreach efforts.
+            </p>
+          </div>
+          <div class="md:w-1/2 bg-[#E8742C] rounded-xl aspect-video border border-[#ddd] p-6" data-sd-id="80">
+             <div class="bg-white h-full rounded border border-[#ccc] p-4 flex flex-col justify-between" data-sd-id="81">
+               <div class="flex justify-between" data-sd-id="82">
+                 <div class="font-bold" data-sd-id="83">Primary Contact</div>
+                 <iconify-icon icon="material-symbols:star" class="text-[#8D6E00]"></iconify-icon>
+               </div>
+               <div class="text-[15px]" data-sd-id="84">James R. Richardson</div>
+               <div class="text-[#0277BD] text-[14px]" data-sd-id="85">j.richardson@earthworkco.com</div>
+               <div class="text-[#666] text-[14px]" data-sd-id="86">(512) 555-0198</div>
+             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it Works -->
+    <section id="how-it-works" class="bg-[#f8f9fa] py-24 px-4" data-sd-id="87">
+      <div class="max-w-7xl mx-auto" data-sd-id="88">
+        <h2 class="text-3xl font-bold text-center mb-16" data-sd-id="89">How to win more work</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-12" data-sd-id="90">
+          <div class="text-center space-y-4" data-sd-id="91">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="92">1</div>
+            <h3 class="text-xl font-bold" data-sd-id="93">Browse the map</h3>
+            <p class="text-[#666]" data-sd-id="94">See all major infrastructure and commercial projects across Texas in one unified view.</p>
+          </div>
+          <div class="text-center space-y-4" data-sd-id="95">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="96">2</div>
+            <h3 class="text-xl font-bold" data-sd-id="97">Pick a project</h3>
+            <p class="text-[#666]" data-sd-id="98">Review project details, value tiers, and status to find the perfect fit for your expertise.</p>
+          </div>
+          <div class="text-center space-y-4" data-sd-id="99">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="100">3</div>
+            <h3 class="text-xl font-bold" data-sd-id="101">Reach out and bid</h3>
+            <p class="text-[#666]" data-sd-id="102">Use the contact data provided to connect with decision makers and get on the bid list.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Who it is for -->
+    <section class="py-24 px-4" style="background:linear-gradient(160deg,#FFF4EA 0%,#FBDDC2 100%)" data-sd-id="103">
+      <div class="max-w-7xl mx-auto" data-sd-id="104">
+        <div class="text-center max-w-2xl mx-auto mb-16" data-sd-id="105">
+          <h2 class="text-3xl font-bold mb-4 text-[#0E2236]" data-sd-id="106">Built for the trades</h2>
+          <p class="text-[#444]" data-sd-id="107">TexDirt is the daily essential for contractors who need current project data to keep their pipeline full.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4" data-sd-id="108">
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#16324F"><iconify-icon icon="material-symbols:front-loader" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Excavation Teams</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#00795A"><iconify-icon icon="material-symbols:foundation" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Concrete Crews</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#0072B2"><iconify-icon icon="material-symbols:plumbing" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Utility Contractors</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#E8742C"><iconify-icon icon="material-symbols:engineering" style="color:#0E2236;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">GCs Seeking Subs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="bg-[#f8f9fa] py-24 px-4" data-sd-id="113">
+      <div class="max-w-3xl mx-auto" data-sd-id="114">
+        <h2 class="text-3xl font-bold text-center mb-12" data-sd-id="115">Frequently Asked Questions</h2>
+        <div class="space-y-6" data-sd-id="116">
+          <div class="bg-white p-6 border border-[#ddd] rounded-lg" data-sd-id="117">
+            <h3 class="font-bold mb-2" data-sd-id="118">How do I know what's new?</h3>
+            <p class="text-[#666] text-[14px]" data-sd-id="119">Projects added or changed in the past week are marked New on the map and in the list.</p>
+          </div>
+          <div class="bg-white p-6 border border-[#ddd] rounded-lg" data-sd-id="123">
+            <h3 class="font-bold mb-2" data-sd-id="124">Does this cover residential projects?</h3>
+            <p class="text-[#666] text-[14px]" data-sd-id="125">TexDirt focuses primarily on major commercial, industrial, and public works projects.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="bg-white py-24 px-4">
+      <div class="max-w-xl mx-auto">
+        <h2 class="text-3xl font-bold text-center mb-3 text-[#222]">Request access</h2>
+        <p class="text-center text-[#666] mb-10">Tell us a little about your company and what you're looking for. We'll get back to you by email.</p>
+        <form id="contact-form" class="space-y-5 border border-[#ddd] rounded-xl p-6 md:p-8 shadow-sm" novalidate>
+          <div>
+            <label for="cf-name" class="block text-[14px] font-semibold text-[#222] mb-1">Name</label>
+            <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="100" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-email" class="block text-[14px] font-semibold text-[#222] mb-1">Email</label>
+            <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="200" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-company" class="block text-[14px] font-semibold text-[#222] mb-1">Company <span class="font-normal text-[#666]">(optional)</span></label>
+            <input id="cf-company" name="company" type="text" autocomplete="organization" maxlength="150" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-message" class="block text-[14px] font-semibold text-[#222] mb-1">How can we help?</label>
+            <textarea id="cf-message" name="message" rows="4" required maxlength="2000" class="cf-input"></textarea>
+          </div>
+          <div class="absolute -left-[9999px]" aria-hidden="true"><label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <p id="cf-error" class="text-[14px] text-[#C62828]" role="alert" hidden></p>
+          <button type="submit" id="cf-submit" class="btn-primary h-[48px] w-full font-bold">Send request</button>
+        </form>
+        <p id="cf-done" class="hidden text-center border border-[#ddd] rounded-xl p-8 text-[#222]" role="status" tabindex="-1"><b class="block text-xl mb-2">Thanks, we got it.</b>We'll reply to the email you gave us.</p>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="py-20 bg-[#16324F] text-white px-4 text-center" data-sd-id="126">
+      <div class="max-w-3xl mx-auto" data-sd-id="127">
+        <h2 class="text-3xl font-bold mb-6" data-sd-id="128">Stop hunting for leads. Start bidding.</h2>
+        <p class="text-lg text-[#C9D6E3] mb-10" data-sd-id="129">Open the map and find your next job.</p>
+        <a href="map" id="final-cta-btn" class="btn-primary h-[52px] px-8 font-bold shadow-lg" data-sd-id="130">Open the map now</a>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-12 px-4 border-t border-[#ddd]" data-sd-id="131">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8" data-sd-id="132">
+        <div class="flex flex-col gap-4" data-sd-id="133">
+          <img src="logo.png" alt="TexDirt Logo" class="h-16 w-auto self-start" data-sd-id="134">
+          <p class="text-[12px] text-[#666]" data-sd-id="135">© 2026 TexDirt. All rights reserved.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+<script>
+// Same pins as the map: teardrop in the tier color (Okabe-Ito) with the category icon, plus a cluster bubble.
+const TIERS = [['#D55E00', '#fff'], ['#E69F00', '#212121'], ['#009E73', '#fff'], ['#0072B2', '#fff']];
+const PINS = [[20,22,0,'warehouse'],[35,62,2,'water_drop'],[55,40,3,'corporate_fare'],[15,75,1,'front_loader'],[70,78,2,'school'],[83,30,3,'local_hospital'],[42,15,1,'bolt'],[63,15,2,'factory'],[7,42,3,'train'],[93,62,0,'location_city'],[50,82,3,'apartment']];
+document.querySelectorAll('.pinlayer').forEach(layer => {
+  layer.innerHTML = PINS.map(([x, y, t, icon], i) =>
+    `<div class="pinwrap" style="left:${x}%;top:${y}%;--i:${i}"><div class="pin" style="background:${TIERS[t][0]}"><iconify-icon icon="material-symbols:${icon.replace(/_/g,'-')}" style="color:${TIERS[t][1]}"></iconify-icon></div></div>`).join('') +
+    `<div class="bubble" style="left:60%;top:65%;--i:11"><b>12</b></div>`;
+});
 </script>
-<script id="gsi" src="https://accounts.google.com/gsi/client" async onerror="this.failed = true"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin=""></script>
 <script>
 // [label, pin color, icon color] — tier colors match the original My Maps, except Tier 2 is magenta, not olive, so it doesn't look like the green cluster bubbles; Facility and Contractor pins are purple and black so they stand out from the map; Completed/Cancelled is a muted blue-gray, unlike Tier 1 red and the orange clusters.
 const LAYERS = [
@@ -1314,381 +1329,60 @@ function goTo(it) {
     const el = it.marker.getElement()?.querySelector('.pin');
     if (el) { el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked'); }
   });
-}
-// Hover or keyboard focus on a list row: make its pin pop out on the map (or the bubble it's in, if clustered).
-let hovered;
-function hover(it) {
-  const m = it && cluster.getVisibleParent(it.marker); // null when the pin is filtered off the map
-  if (m === hovered) return;
-  if (hovered) { hovered.getElement()?.classList.remove('hovered'); hovered.setZIndexOffset(hovered === pickedItem()?.marker ? 2000 : 0); }
-  hovered = m;
-  if (m) { m.getElement()?.classList.add('hovered'); m.setZIndexOffset(1000); }
-}
-const rowItem = e => { const b = e.target.closest('button[data-i]'); return b && items[b.dataset.i]; };
-$('list').addEventListener('mouseover', e => hover(rowItem(e)));
-$('list').addEventListener('focusin', e => hover(rowItem(e)));
-$('list').addEventListener('mouseleave', () => hover(null));
-$('list').addEventListener('focusout', () => hover(null));
-let timer;
-$('q').oninput = () => { clearTimeout(timer); timer = setTimeout(() => { fit(render()); suggest(); }, 120); };
-
-// Search suggestions, grouped by what matched. A project opens it; any other row searches for that name or place.
-const cityOf = a => { // "12 Main St, Bee Cave, TX 78738" → "Bee Cave, TX"
-  const parts = String(a || '').replace(/\([^)]*\)/g, '').split(',').map(x => x.trim()).filter(Boolean);
-  const st = parts.findIndex(x => /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/.test(x));
-  return st > 0 && !/\d/.test(parts[st - 1]) ? `${parts[st - 1]}, ${parts[st].slice(0, 2)}` : '';
-};
-let qopts = [], qon = -1;
-function suggest() {
-  const q = $('q').value.trim(), ql = q.toLowerCase(), box = $('qres');
-  if (q.length < 2 || document.activeElement !== $('q')) return closeSuggest();
-  const hl = t => { const i = t.toLowerCase().indexOf(ql); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
-  const on = LAYERS.map((_, i) => !!$('tiers').querySelector(`input[value="${i}"]:checked`));
-  const pool = items.filter(it => on[it.layer]); // only projects that can show on the map
-  const tally = get => { const m = new Map(); for (const it of pool) for (const v of [].concat(get(it))) if (v && v.toLowerCase().includes(ql)) m.set(v, (m.get(v) || 0) + 1);
-    return [...m].sort((a, b) => (b[0].toLowerCase().startsWith(ql) - a[0].toLowerCase().startsWith(ql)) || b[1] - a[1]).slice(0, 5); };
-  const groups = [];
-  const byName = pool.filter(it => (it.r['Name'] || '').toLowerCase().includes(ql));
-  if (byName.length) groups.push(['Projects', byName.slice(0, 5).map(it => ({ it, html: `<span class="t">${hl(it.r['Name'])}</span><span class="s">${esc(LAYERS[it.layer][0].split(' (')[0])}</span>` }))]);
-  const companies = tally(it => String(it.r['General Contractor'] || '').trim());
-  if (companies.length) groups.push(['Companies', companies.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
-  const places = tally(it => [cityOf(it.r['Address']), String(it.r['Zone'] || '').trim()]);
-  const byAddr = pool.filter(it => (it.r['Address'] || '').toLowerCase().includes(ql) && !places.some(([v]) => v.toLowerCase().includes(ql) && cityOf(it.r['Address']) === v)).slice(0, 3);
-  if (places.length || byAddr.length) groups.push(['Locations', [...places.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` })),
-    ...byAddr.map(it => ({ it, html: `<span class="t">${hl(it.r['Address'])}<span class="sub">${esc(it.r['Name'] || 'Untitled')}</span></span>` }))]]);
-  for (const [label, f] of [['Categories', 'Category'], ['Status', 'Status']]) {
-    const vals = tally(it => String(it.r[f] || '').trim());
-    if (vals.length) groups.push([label, vals.map(([v, n]) => ({ v, html: `<span class="t">${hl(v)}</span><span class="s">${n}</span>` }))]);
-  }
-  groups.push(['', [{ place: q, html: `<span class="t go">Go to “${esc(q)}” on the map</span>` }]]);
-  qopts = groups.flatMap(([, rows]) => rows); qon = -1;
-  let n = 0;
-  box.innerHTML = groups.map(([label, rows]) => (label ? `<div class="grp" role="presentation">${label}</div>` : '') +
-    rows.map(r => `<div role="option" id="qo${n}" data-n="${n++}" aria-selected="false">${r.html}</div>`).join('')).join('');
-  box.hidden = false;
-  $('q').setAttribute('aria-expanded', 'true');
-}
-function closeSuggest() { $('qres').hidden = true; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); qon = -1; }
-function pickSuggest(n) {
-  const o = qopts[n];
-  if (!o) return;
-  closeSuggest();
-  if (o.it) { $('q').blur(); return goTo(o.it); }
-  if (o.place) return findPlace(o.place);
-  $('q').value = o.v; // a company, place, category or status: search for it
-  fit(render());
-}
-$('q').addEventListener('focus', suggest);
-$('q').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('q')) closeSuggest(); }, 150));
-$('q').addEventListener('keydown', e => {
-  if ($('qres').hidden) return;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    const len = qopts.length + 1; // -1 (back in the box) and each option, wrapping around
-    qon = (qon + 1 + (e.key === 'ArrowDown' ? 1 : -1) + len) % len - 1;
-    $('qres').querySelectorAll('[role=option]').forEach((el, i) => { el.classList.toggle('on', i === qon); el.setAttribute('aria-selected', i === qon); });
-    if (qon >= 0) { $('q').setAttribute('aria-activedescendant', 'qo' + qon); $('qo' + qon).scrollIntoView({ block: 'nearest' }); }
-    else $('q').removeAttribute('aria-activedescendant');
-  } else if (e.key === 'Enter' && qon >= 0) { e.preventDefault(); pickSuggest(qon); }
-  else if (e.key === 'Escape') { e.stopPropagation(); closeSuggest(); }
-});
-$('qres').addEventListener('pointerdown', e => e.preventDefault()); // keep the keyboard up and the box open until the tap lands
-$('qres').addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pickSuggest(+o.dataset.n); });
-$('tiers').onchange = () => fit(render());
-$('inview').onchange = () => render();
-map.on('moveend', () => { if ($('inview').checked) render(); });
-// Names beside the pins from street level in.
-map.on('zoomend', () => map.getContainer().classList.toggle('labels', map.getZoom() >= 15));
-
-// Go to a place: looks the search text up with OpenStreetMap's free place search (only when the button is pressed),
-// clears the search so the projects around it show, and moves the map there.
-async function findPlace(q) {
-  flash(`Looking for ${q}…`);
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`);
-    const [hit] = await res.json();
-    if (!hit) return flash(`Couldn't find a place called ${q}.`);
-    $('q').value = '';
-    render();
-    const [south, north, west, east] = hit.boundingbox.map(Number);
-    map.fitBounds([[south, west], [north, east]], { maxZoom: 15 });
-    say('');
-  } catch (err) { flash("Couldn't look up places right now."); }
-}
-$('filters').onchange = () => fit(render());
-// Sorting only reorders the list, so the map stays put. "Nearest" asks for the location first if needed.
-$('sort').onchange = () => {
-  if ($('sort').value !== 'near' || here) return render();
-  whereAmI().then(render, () => { $('sort').value = ''; render(); });
-};
-// Clears the search and dropdowns; the tier boxes stay as they are.
-$('count').onclick = e => {
-  const place = e.target.closest('.place');
-  if (place) return findPlace(place.dataset.q);
-  if (!e.target.closest('.clear')) return;
-  $('q').value = '';
-  $('filters').querySelectorAll('select').forEach(s => { s.value = ''; });
-  fit(render());
-  $('q').focus();
-};
-// Select all or Deselect all tiers.
-$('all').onclick = e => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  $('tiers').querySelectorAll('input[type=checkbox]').forEach(b => { b.checked = !!btn.dataset.all; });
-  fit(render());
-};
-
-// Sign in with Google: the web app only answers people whose email is on its sheet's Access tab.
-// The sign-in token lasts about an hour and is kept on this device; returning visitors are signed in again
-// automatically. CLIENT_ID is the OAuth client ID from Google Cloud; it must match the one in apps-script.gs.
-const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
-
-// The sign-in script loads in the background; only visitors who need to sign in wait for it.
-const gsiReady = new Promise((ok, fail) => {
-  if (window.google?.accounts?.id) return ok();
-  if ($('gsi').failed) return fail(new Error('no google')); // failed before this script ran
-  $('gsi').addEventListener('load', ok);
-  $('gsi').addEventListener('error', () => fail(new Error('no google')));
-});
-gsiReady.then(() => google.accounts.id.initialize({
-  client_id: CLIENT_ID, auto_select: true,
-  callback: r => { localStorage.setItem(TOKEN, r.credential); $('signin').hidden = true; gotToken?.(r.credential); },
-}), () => {});
-
-let gotToken;
-async function signIn(message) {
-  await gsiReady;
-  return new Promise(resolve => {
-    gotToken = t => { say('Loading sheet…'); resolve(t); };
-    say('');
-    $('signin-title').textContent = document.title;
-    $('signin').querySelector('.privtext').textContent = PRIVACY;
-    $('signin-msg').textContent = message;
-    $('signin').hidden = false;
-    google.accounts.id.renderButton($('gbtn'), { theme: isDark() ? 'filled_black' : 'filled_blue', size: 'large', text: 'signin_with' });
-    $('signin').focus(); // keyboard users start on the sign-in box; Tab reaches Google's button
-    google.accounts.id.prompt(); // one-tap: signs a returning visitor straight back in
-  });
-}
-
-async function getData(message, first) {
-  let req = first && early; // the request already started at the top of the page
-  if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
-  const res = await req;
-  const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
-  if (data?.error) {
-    localStorage.removeItem(TOKEN);
-    forgetSaved();
-    if (savedReply) { location.reload(); return new Promise(() => {}); } // take the saved copy off the screen too
-    if (data.error === 'not allowed') {
-      window.google?.accounts.id.disableAutoSelect(); // let them pick another account instead of looping
-      return getData(`${data.email} doesn't have access to the ${sheet[1]} map. Ask the map's owner to add it, or sign in with another account.`);
-    }
-    return getData('Please sign in again.');
-  }
-  if (data.pass) { localStorage.setItem(PASS, data.pass); delete data.pass; } // a new or renewed pass
-  const email = passClaims(localStorage.getItem(PASS)).e || claims(localStorage.getItem(TOKEN)).email;
-  const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
-  $('acct').innerHTML = `<div class="acts3"><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
-    `<button type="button" id="theme"></button><button type="button" id="signout">Sign out</button></div><p class="who2"><span id="age"></span>Signed in as ${esc(email)}</p>`;
-  $('addslot').replaceWith(add);
-  $('who').textContent = 'Confidential: internal use only.';
-  $('who').hidden = false;
-  $('gearbtn').parentNode.hidden = false;
-  // Theme button: Auto → Light → Dark. The label names the current setting.
-  const THEMES = ['', 'light', 'dark'], NAMES = { '': 'Auto', light: 'Light', dark: 'Dark' };
-  const showTheme = () => { $('theme').textContent = 'Theme: ' + NAMES[localStorage.getItem('theme') || '']; };
-  $('theme').onclick = () => {
-    const next = THEMES[(THEMES.indexOf(localStorage.getItem('theme') || '') + 1) % 3];
-    if (next) localStorage.setItem('theme', next); else localStorage.removeItem('theme');
-    applyTheme(); showTheme();
-  };
-  showTheme();
-  $('adminbtn').onclick = openAdmin;
-  $('signout').onclick = () => { localStorage.removeItem(TOKEN); forgetSaved(); window.google?.accounts.id.disableAutoSelect(); location.reload(); };
-  return apiReply(data);
-}
-
-// "Data as of 3 min ago": the web app caches the sheet for up to 10 minutes, so say how old this copy is.
-function showAge(updated) {
-  if (!$('age')) return; // the saved copy is drawn before the sign-in line exists
-  const mins = Math.floor((Date.now() - updated) / 60000);
-  $('age').textContent = `Data as of ${mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : new Date(updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-}
-
-// The last copy of this sheet's data stays on the device, so a signed-in visitor sees the map at once; the sheet's
-// answer replaces it a few seconds later if anything changed. Signing out or losing access deletes it.
-const SAVED = `data_db_${sheet[0]}`; // not data_: the sheets' copies have no ids and would mark every project Updated
-// Saved copies, passes and change marks for every sheet.
-const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
-  'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +
-  'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
-  'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
-  'Questions about your data: ask the map\'s owner.';
-const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)(_|$)/.test(k)).forEach(k => localStorage.removeItem(k));
-
-// "New" and "Updated" marks: each time the sheet answers, its rows are compared with the copy saved last time.
-// A project that wasn't there is new; one whose columns changed is updated. Marks last 30 days on this device.
-const CHANGES = `changes_${sheet[0]}`, MARK_DAYS = 30;
-const keyOf = r => `${r['Name'] || r['Project Name'] || ''}|${r['Address'] || ''}`;
-function loadMarks() {
-  let marks = {};
-  try { marks = JSON.parse(localStorage.getItem(CHANGES)) || {}; } catch (e) { /* bad value: start over */ }
-  for (const k in marks) if (Date.now() - marks[k][1] > MARK_DAYS * 86400000) delete marks[k];
-  return marks; // { key: ['new' | 'updated', when noticed] }
-}
-function noteChanges(before, rows) {
-  const marks = loadMarks();
-  if (!Array.isArray(before) || !before.length || !Array.isArray(rows)) return; // first load on this device: nothing to compare
-  const old = new Map(before.map(r => [keyOf(r), JSON.stringify(r)]));
-  for (const r of rows) {
-    const k = keyOf(r), was = old.get(k);
-    if (was === undefined) marks[k] = ['new', Date.now()];
-    else if (was !== JSON.stringify(r) && marks[k]?.[0] !== 'new') marks[k] = ['updated', Date.now()];
-  }
-  try { localStorage.setItem(CHANGES, JSON.stringify(marks)); } catch (e) { /* storage full: skip the marks */ }
-}
-const rowsOf = reply => Array.isArray(reply) ? reply : reply?.rows; // newer sheet scripts send { updated, rows }, older just rows
-let savedReply = null;
-if (early) try { savedReply = JSON.parse(localStorage.getItem(SAVED)); } catch (e) { /* bad copy: ignore it */ }
-
-let ageTimer, legend;
-function trackAge(reply) {
-  clearInterval(ageTimer);
-  if (reply?.updated) { showAge(reply.updated); ageTimer = setInterval(() => showAge(reply.updated), 60000); }
-}
-
-// The Start and Show dropdowns, each only when it would do something.
-const menu = (f, label, opts, cur) => `<select data-f="${f}" aria-label="${label}">` + opts.map(([v, text]) =>
-  `<option value="${v}"${v && v === cur ? ' selected' : ''}>${text}</option>`).join('') + '</select>';
-function showMenu(cur) {
-  const changed = items.filter(it => it.mark).length, starred = items.filter(it => stars.has(it.key)).length;
-  if (!changed && !starred && cur !== 'starred') return '';
-  return menu('Show', 'Show only new or starred projects', [['', 'Any project'],
-    ...(changed ? [['new', `New or updated (${changed})`]] : []), ...(starred || cur === 'starred' ? [['starred', `Starred (${starred})`]] : [])], cur);
-}
-function special(params) {
-  return (items.some(it => isFinite(when(it.r['Start Date']))) ? menu('Start', 'Filter by start date', [['', 'Any start'],
-    ['3', 'Starts within 3 months'], ['6', 'Starts within 6 months'], ['12', 'Starts within 12 months'], ['started', 'Already started']],
-    params.get('start')) : '') + showMenu(params.get('show'));
-}
-// After starring or unstarring: update the Show dropdown's counts (it appears with the first star) and the list.
-function refreshShowMenu() {
-  const old = $('filters').querySelector('[data-f="Show"]');
-  const html = showMenu(old?.value || '');
-  if (old) old.outerHTML = html; else $('filters').insertAdjacentHTML('beforeend', html);
-  render();
-}
-
-// Builds the pins, list and filters from the sheet's rows. `again`: replacing the saved copy, so keep the
-// visitor's current view (the address bar follows it) and don't move the map.
-function show(reply, again) {
-  const data = rowsOf(reply);
-  canEdit = !!reply?.canEdit;
-  $('addrow').hidden = !canEdit;
-  trackAge(reply);
-  if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
-    say('The sheet returned no projects. Check its Master tab has an Address column.');
-    return;
-  }
-  if (again) { cluster.clearLayers(); legend?.remove(); $('tiers').querySelectorAll('label').forEach(l => l.remove()); }
-  const params = new URLSearchParams(location.search);
-  items = [];
-  const marks = loadMarks();
-  let missing = 0;
-  for (const r of data.map(normalize)) {
-    const lat = parseFloat(r.Lat), lng = parseFloat(r.Lng);
-    if (!isFinite(lat) || !isFinite(lng)) { missing++; continue; }
-    const key = keyOf(r), layer = layerFor(r), mark = marks[key]?.[0];
-    const on = key === picked; // the reload keeps the last-opened project's pin big
-    const marker = L.marker([lat, lng], { icon: pin(layer, iconFor(r), mark, r['Name'], on), riseOnHover: true, title: r['Name'] || '', zIndexOffset: on ? 2000 : 0 });
-    const text = SEARCH_FIELDS.map(f => r[f] || '').join(' ').toLowerCase();
-    const it = { r, key, marker, layer, text, mark, value: dollars(r['Project Value']) };
-    marker.on('click', () => openDetail(it)); // details are built when opened, not for every pin up front
-    marker.on('mouseover mouseout', e => { // hovering a pin lights up its list row
-      $('list').querySelector('.extra')?.remove();
-      let row = $('list').querySelector(`[data-i="${it.i}"]`);
-      if (!row && e.type === 'mouseover') { // past the listed 200: show its row at the bottom while hovered
-        $('list').insertAdjacentHTML('beforeend', rowHtml(it, true));
-        row = $('list').querySelector(`[data-i="${it.i}"]`);
-      }
-      row?.classList.toggle('hot', e.type === 'mouseover');
-      if (e.type === 'mouseover') row?.scrollIntoView({ block: 'nearest' });
-    });
-    items.push(it);
-  }
-  // List order: tier, then biggest project value first.
-  items.sort((a, b) => a.layer - b.layer || b.value - a.value || a.r['Name'].localeCompare(b.r['Name']));
-  items.forEach((it, i) => { it.i = i; });
-  if (shownItem) { const now = items.find(it => it.key === shownItem.key); now ? openDetail(now, true) : closeDetail(); }
-
-  // One checkbox per tier that has rows (e.g. the US sheet has no facilities or contractors).
-  // Every tier starts ticked, so the map opens with all the pins. A link with ?tiers=0,2 (a shared view, or this page
-  // reloaded: the address bar keeps the ticked tiers) shows just those.
-  let saved = LAYERS.map((_, i) => i);
-  if (params.has('tiers')) saved = params.get('tiers').split(',').filter(Boolean).map(Number);
-  $('q').value = params.get('q') || '';
-  if ([...$('sort').options].some(o => o.value && o.value === params.get('sort'))) $('sort').value = params.get('sort');
-  $('inview').checked = params.get('view') === '1';
-  $('filters').innerHTML = FILTERS.map(f => {
-    const vals = [...new Set(items.map(it => String(it.r[f] || '').trim()).filter(Boolean))].sort();
-    if (vals.length < 2) return '';
-    const cur = params.get(f.toLowerCase());
-    return `<select data-f="${esc(f)}" aria-label="Filter by ${esc(f.toLowerCase())}"><option value="">Any ${esc(f.toLowerCase())}</option>` +
-      vals.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('') + '</select>';
-  }).join('') + special(params);
-  $('tiers').insertAdjacentHTML('beforeend', LAYERS.map(([label, color], i) =>
-    items.some(it => it.layer === i) ? `<label><input type="checkbox" value="${i}"${saved.includes(i) ? ' checked' : ''}>` +
-      `<span class="swatch" style="background:${color}"></span>${esc(label)}<span class="n" data-i="${i}"></span></label>` : '').join(''));
-  $('all').hidden = false;
-  // Phones: a collapsible color key on the map, since the panel with the swatches is usually closed.
-  const Legend = L.Control.extend({
-    options: { position: 'bottomleft' },
-    onAdd() {
-      const box = L.DomUtil.create('details', 'legend');
-      box.innerHTML = '<summary>Key</summary><ul>' + LAYERS.map(([label, color], i) => items.some(it => it.layer === i)
-        ? `<li><span class="swatch" style="background:${color}"></span>${esc(label)}</li>` : '').join('') + '</ul>';
-      L.DomEvent.disableClickPropagation(box);
-      return box;
-    },
-  });
-  legend = new Legend().addTo(map);
-  const shown = render();
-  if (!again) {
-    const framed = fit(shown.length ? shown : items); // nothing ticked: still frame the sheet's area
-    if (framed.isValid()) localStorage.setItem(VIEW, framed.toBBoxString());
-    if ($('sort').value === 'near') $('sort').onchange(); // a shared "nearest" link: get this viewer's location
-    // On a phone an empty map gives no clue what to do, so open the panel with the tier boxes.
-    if (!shown.length && narrow.matches) setPanel(true);
-  }
-  say(missing ? `${missing} of ${data.length} projects have no map position yet. Edit each one and give it a full address.` : '', true);
-}
-
-if (savedReply) show(savedReply);
-// A fresh reply from the sheet: mark what changed, keep a copy on this device, and show it.
-// `again`: after an edit from this page, so the map is already showing an older copy.
-function use(reply, again) {
-  if ($('adminlink')) $('adminlink').hidden = !reply?.canAdmin; // every load: show() is skipped when nothing changed
-  let before = null;
-  try { before = rowsOf(JSON.parse(localStorage.getItem(SAVED))); } catch (e) { /* no usable copy */ }
-  noteChanges(before, rowsOf(reply));
-  try { localStorage.setItem(SAVED, JSON.stringify(reply)); }
-  catch (e) { localStorage.removeItem(SAVED); } // too big for this device's storage: just don't keep a copy
-  if (!again && savedReply && JSON.stringify(rowsOf(savedReply)) === JSON.stringify(rowsOf(reply)) &&
-    !!savedReply.canEdit === !!reply.canEdit && !!savedReply.canAdmin === !!reply.canAdmin) trackAge(reply);
-  else show(reply, again || !!savedReply);
-}
-// Offline use: sw.js keeps the page, map code and viewed tiles (not the data, which has its own saved copy).
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-getData(`Sign in with Google to see the ${sheet[1]} map.`, true)
-  .then(reply => use(reply, false))
-  // A web app error comes back as an HTML page, so res.json() lands here too.
-  .catch(err => {
-    if (savedReply) { say("Couldn't reach the database, so this is the copy saved on this device."); return; }
-    say(err.message === 'no google' ? 'Could not load Google sign-in. Check your connection or turn off blockers for this site, then reload.'
-      : "Couldn't load the projects. Check your connection and reload the page.");
-  });
+  tag(all('#how-it-works h2, #faq h2, #contact h2, #contact-form, section:has(.tile) .text-center'), 'up');
+  tag(all('#how-it-works .grid > div'), 'pop', .12);
+  tag(all('.tile'), 'wipe', .09);
+  tag(all('#faq .space-y-6 > div'), 'blur', .1);
+  tag(all('#final-cta-btn')[0] ? [document.querySelector('#final-cta-btn').parentElement] : [], 'zoom');
+  document.documentElement.classList.add('anim');
+  // A clipped element never counts as "on screen", so the wipe tiles are watched through their grid.
+  const done = el => { el.classList.add('in'); setTimeout(() => { delete el.dataset.reveal; el.classList.remove('in'); el.style.removeProperty('--d'); }, 1800); }; // dropping the hook gives hover styles back
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    (e.target.dataset.reveal ? [e.target] : [...e.target.querySelectorAll(':scope > [data-reveal=wipe]')]).forEach(done);
+  }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
+  // Hero: measure its natural height, then ease down to it; drop the tall layout when done.
+  addEventListener('scroll', () => {
+    const hero = document.getElementById('hero'), root = document.documentElement;
+    if (!root.classList.contains('hero-tall')) return;
+    hero.style.transition = 'none'; hero.style.minHeight = '0';
+    const natural = hero.offsetHeight;
+    hero.style.minHeight = ''; hero.offsetHeight; hero.style.transition = '';
+    hero.style.minHeight = natural + 'px';
+    setTimeout(() => { root.classList.remove('hero-tall'); hero.style.minHeight = ''; }, 1000);
+  }, { once: true, passive: true });
+  // Watching starts at the first scroll, so nothing animates while the page loads.
+  addEventListener('scroll', () => all('[data-reveal]').forEach(el => io.observe(el.dataset.reveal === 'wipe' ? el.parentElement : el)), { once: true, passive: true });
+  const feat = document.getElementById('features');
+  let tick = false;
+  addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; feat.style.setProperty('--py', feat.getBoundingClientRect().top * .25 + 'px'); }); }, { passive: true });
+})();
 </script>
-</body>
-</html>
+<script>
+// Contact form: saved by the API (POST /contact on api.texdirt.com), so nothing leaves Kris's Cloudflare account.
+(() => {
+  const form = document.getElementById('contact-form'), err = document.getElementById('cf-error'), btn = document.getElementById('cf-submit');
+  const fail = (msg, field) => { err.textContent = msg; err.hidden = false; form.querySelectorAll('.cf-input').forEach(i => i.removeAttribute('aria-invalid')); if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); } };
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    err.hidden = true;
+    const f = form.elements;
+    if (!f.name.value.trim()) return fail('Please enter your name.', f.name);
+    if (!f.email.validity.valid || !f.email.value.trim()) return fail('Please enter a valid email address.', f.email);
+    if (!f.message.value.trim()) return fail('Please tell us what you need.', f.message);
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('https://api.texdirt.com/contact', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '');
+      form.hidden = true;
+      const done = document.getElementById('cf-done'); done.classList.remove('hidden'); done.focus();
+    } catch (x) {
+      fail(x.message || "That didn't send. Please try again in a moment.");
+      btn.disabled = false; btn.textContent = 'Send request';
+    }
+  });
+})();
+</script>
+</body></html>

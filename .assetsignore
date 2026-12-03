@@ -2,6 +2,7 @@
 # re-included with "!" below, so a new file stays off the site until it's listed here.
 *
 !/index.html
+!/map.html
 !/test.html
 !/sw.js
 !/manifest.webmanifest
@@ -12,3 +13,5 @@
 !/icon-512.png
 !/logo.png
 !/og-image.png
+!/tailwind.css
+!/_headers

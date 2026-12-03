@@ -4,6 +4,8 @@
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
 //   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
+//   POST   /contact  body {name, email, company?, message}  → {ok:true}   public (the landing page's contact form), saved in contact_requests
+//   GET    /messages        → {messages:[…]}  contact-form messages, admin only
 //   GET / POST / DELETE /members                        who has access: admin only, see members() below
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
@@ -11,6 +13,7 @@
 // Every minute (crons in wrangler.toml) projects that have an address but no map position get one: see placeProjects.
 const CLIENT_ID = '208947719457-p29rh0prd0g1ktbjf0obi44l45vke2re.apps.googleusercontent.com';
 const PASS_DAYS = 7;
+const OWNER = 'texdirt'; // the company whose admins read the contact form's messages (they belong to TexDirt, not to any customer)
 const KEY = /^[a-z0-9-]{1,32}$/;
 const TEXT = ['name', 'record_type', 'category', 'tier', 'status', 'zone', 'address', 'start_date', 'end_date',
   'general_contractor', 'notes'];
@@ -23,20 +26,22 @@ export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url), p = url.searchParams;
+    if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members'].includes(route) || extra !== undefined || (route === 'members' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
     const pass = cred.split('.').length === 2 ? await readPass(cred, env) : null;
     const email = pass ? pass.e : await verifiedEmail(cred);
     if (!email) return reply({ error: 'signin' }, 401);
-    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id
+    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
       JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?`)
       .bind(email, p.get('company'), p.get('map')).first();
     if (!me) return reply({ error: 'not allowed', email }, 403);
     if (route === 'members') return members(req, env, me, email);
+    if (route === 'messages') return messages(req, env, me);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -226,6 +231,15 @@ async function members(req, env, me, myEmail) {
   return reply({ me: myEmail, members: results });
 }
 
+// The landing page's contact form messages, newest first (admins of the OWNER company only, last 100).
+//   GET /messages → {messages:[{id, name, email, company, message, created_at}]}
+async function messages(req, env, me) {
+  if (me.role !== 'admin' || me.slug !== OWNER) return reply({ error: 'not an admin' }, 403);
+  if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
+  const { results } = await env.DB.prepare('SELECT id, name, email, company, message, created_at FROM contact_requests ORDER BY id DESC LIMIT 100').all();
+  return reply({ messages: results });
+}
+
 // Keeps only known fields, checked: text ≤ 2000 chars (blank → null), value_usd a whole number, lat/lng on the globe.
 // Returns the cleaned fields, or an error message string.
 function clean(body) {
@@ -244,6 +258,25 @@ function clean(body) {
     out[k] = v;
   }
   return out;
+}
+
+// Public contact form. A hidden 'website' field catches bots (they fill it, we pretend it worked); at most 30 saved an hour in all, so a flood can't fill the database.
+// shortcut: no per-visitor limit, add one (or Turnstile) if the global cap is ever hit by spam.
+async function contact(req, env) {
+  if (req.method !== 'POST') return reply({ error: 'not found' }, 404);
+  let b = null;
+  try { b = JSON.parse(await req.text()); } catch (e) {}
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return reply({ error: 'bad body' }, 400);
+  if (b.website) return reply({ ok: true });
+  const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const name = str(b.name, 100), email = str(b.email, 200), company = str(b.company, 150), message = str(b.message, 2000);
+  if (!name) return reply({ error: 'Please enter your name.' }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'Please enter a valid email address.' }, 400);
+  if (!message) return reply({ error: 'Please tell us what you need.' }, 400);
+  const { n } = await env.DB.prepare("SELECT count(*) AS n FROM contact_requests WHERE created_at > datetime('now', '-1 hour')").first();
+  if (n >= 30) return reply({ error: 'Too many messages right now. Please try again later.' }, 429);
+  await env.DB.prepare('INSERT INTO contact_requests (name, email, company, message) VALUES (?, ?, ?, ?)').bind(name, email, company, message).run();
+  return reply({ ok: true });
 }
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE',

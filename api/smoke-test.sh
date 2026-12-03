@@ -2,14 +2,14 @@
 # Runs the API locally on a throwaway D1 copy (nothing on Cloudflare is touched) and checks each route.
 set -e
 cd "$(dirname "$0")"
-T=$(mktemp -d); PORT=8798; U="http://localhost:$PORT/projects?company=demo&map=us"
+T=$(mktemp -d); PORT=8798; U="http://localhost:$PORT/projects?company=texdirt&map=us"
 trap 'kill $DEV 2>/dev/null; rm -rf "$T"' EXIT
 npx wrangler d1 execute projects-map --local --persist-to "$T" --file schema.sql >/dev/null
 npx wrangler d1 execute projects-map --local --persist-to "$T" --command "
-  INSERT INTO companies (id, name, slug) VALUES (1, 'Demo', 'demo');
-  INSERT INTO maps (id, company_id, key, name) VALUES (1, 1, 'us', 'US'), (2, 1, 'austin', 'Austin');
-  INSERT INTO users (id, email) VALUES (1, 'ed@x.com'), (2, 'vi@x.com'), (3, 'ad@x.com');
-  INSERT INTO memberships (company_id, user_id, role) VALUES (1, 1, 'editor'), (1, 2, 'viewer'), (1, 3, 'admin');
+  INSERT INTO companies (id, name, slug) VALUES (1, 'TexDirt', 'texdirt'), (2, 'Other', 'other');
+  INSERT INTO maps (id, company_id, key, name) VALUES (1, 1, 'us', 'US'), (2, 1, 'austin', 'Austin'), (3, 2, 'us', 'US');
+  INSERT INTO users (id, email) VALUES (1, 'ed@x.com'), (2, 'vi@x.com'), (3, 'ad@x.com'), (4, 'ad2@x.com');
+  INSERT INTO memberships (company_id, user_id, role) VALUES (1, 1, 'editor'), (1, 2, 'viewer'), (1, 3, 'admin'), (2, 4, 'admin');
   INSERT INTO projects (company_id, map_id, name) VALUES (1, 2, 'Austin only');" >/dev/null
 printf 'PASS_SECRET=localtest\n' > "$T/vars"
 npx wrangler dev --local --persist-to "$T" --env-file "$T/vars" --port $PORT >"$T/log" 2>&1 & DEV=$!
@@ -27,8 +27,8 @@ check "create"            "$(curl -s -H "$ED" -X POST -d '{"name":" School ","va
 check "create needs name" "$(curl -s -H "$ED" -X POST -d '{"status":"x"}' "$U")" 'name required'
 check "bad lat"           "$(curl -s -H "$ED" -X POST -d '{"name":"a","lat":99}' "$U")" 'bad lat'
 check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer","maps":[{"key":"us","name":"US"},{"key":"austin","name":"Austin"}]'
-check "viewer can't edit" "$(curl -s -H "$VI" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/2?company=demo&map=us")" 'read only'
-P2="localhost:$PORT/projects/2?company=demo&map=us"
+check "viewer can't edit" "$(curl -s -H "$VI" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/2?company=texdirt&map=us")" 'read only'
+P2="localhost:$PORT/projects/2?company=texdirt&map=us"
 v() { curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).projects.find(p=>p.id===2).updated_at))'; }
 V1=$(v)
 # Bodies are built with printf: a {…,…} written inline inside $( ) gets brace-expanded by the shell.
@@ -37,14 +37,14 @@ check "update needs version" "$(curl -s -H "$ED" -X PATCH -d '{"status":"x"}' "$
 check "update"            "$(curl -s -H "$ED" -X PATCH -d "$(body Active "$V1")" "$P2")" '"status":"Active"'
 check "stale update"      "$(curl -s -H "$ED" -X PATCH -d "$(body Lost "$V1")" "$P2")" '"error":"changed","project":{"id":2'
 check "stale kept theirs" "$(curl -s -H "$ED" "$U")" '"status":"Active"'
-check "other map's row"   "$(curl -s -H "$ED" -X PATCH -d "$(body x x)" "localhost:$PORT/projects/1?company=demo&map=us")" 'not found'
+check "other map's row"   "$(curl -s -H "$ED" -X PATCH -d "$(body x x)" "localhost:$PORT/projects/1?company=texdirt&map=us")" 'not found'
 check "stale delete"      "$(curl -s -H "$ED" -X DELETE -d "$(printf '{"updated_at":"%s"}' "$V1")" "$P2")" '"error":"changed"'
 check "delete"            "$(curl -s -H "$ED" -X DELETE -d "$(printf '{"updated_at":"%s"}' "$(v)")" "$P2")" '"ok":true'
 check "deleted is hidden" "$(curl -s -H "$ED" "$U")" '"projects":[]'
 check "change log"        "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --json --command \
   "SELECT group_concat(action) AS a, max(changes) AS c FROM project_changes WHERE project_id = 2" 2>/dev/null)" \
   '"a": "create,update,delete"' # a refused save leaves no entry
-M="localhost:$PORT/members?company=demo&map=us"
+M="localhost:$PORT/members?company=texdirt&map=us"
 member() { printf '{"email":"%s","role":"%s"}' "$1" "$2"; }
 check "editor can't admin"  "$(curl -s -H "$ED" "$M")" 'not an admin'
 check "admin lists people"  "$(curl -s -H "$AD" "$M")" '"members":[{"email":"ad@x.com","role":"admin"},{"email":"ed@x.com","role":"editor"},{"email":"vi@x.com","role":"viewer"}]'
@@ -57,4 +57,14 @@ check "not yourself"        "$(curl -s -H "$AD" -X POST -d "$(member AD@x.com vi
 check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin"},{"email":"ed@x.com","role":"editor"},{"email":"vi@x.com","role":"viewer"}]'
 check "removed is out"      "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" 'not allowed'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
+C="localhost:$PORT/contact"
+check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'
+check "contact bad email"   "$(curl -s -X POST -d '{"name":"Pat","email":"nope","message":"Hi"}' "$C")" 'valid email'
+check "contact needs text"  "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":" "}' "$C")" 'what you need'
+check "contact bot field"   "$(curl -s -X POST -d '{"name":"Bot","email":"b@x.com","message":"x","website":"spam"}' "$C")" '{"ok":true}'
+check "contact stored once" "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --command 'SELECT count(*) AS n FROM contact_requests' --json)" '"n": 1'
+MSG="localhost:$PORT/messages?company=texdirt&map=us"
+check "editor can't read messages" "$(curl -s -H "$ED" "$MSG")" 'not an admin'
+check "admin reads messages"       "$(curl -s -H "$AD" "$MSG")" '"name":"Pat"'
+check "other company's admin can't read messages" "$(curl -s -H "Authorization: Bearer $(pass ad2@x.com)" "localhost:$PORT/messages?company=other&map=us")" 'not an admin'
 exit $fail
