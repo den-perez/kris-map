@@ -44,8 +44,8 @@ Zoomed in to street level, each pin shows its project name beside it. On phones,
 
 Each sheet has its own link:
 
-- Austin Metro: https://texdirt.com/?sheet=austin
-- US: https://texdirt.com/?sheet=us (default)
+- Texas: https://texdirt.com/map (default; the older ?sheet=austin links open it too)
+- US: https://texdirt.com/map?sheet=us
 
 The sheet needs an `Address` column. A name column can be `Name` or `Project Name`; a tier column can be `Tier / Priority` or `Tier`. An Address written as `lat, lng` (e.g. `31.80693, -106.6574`) is used as the pin location directly.
 
