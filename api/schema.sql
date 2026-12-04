@@ -32,3 +32,5 @@ CREATE TABLE alert_log (id INTEGER PRIMARY KEY, company_id INTEGER NOT NULL REFE
 -- contact-form message as dealt with. Run these once on an existing database.
 ALTER TABLE users ADD COLUMN last_seen TEXT;
 ALTER TABLE contact_requests ADD COLUMN handled_at TEXT;
+-- Added 2026-12-04: the contact form's per-visitor limit (a keyed hash of the sender's address). Run once on an existing database.
+ALTER TABLE contact_requests ADD COLUMN sender TEXT;

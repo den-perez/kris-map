@@ -736,7 +736,7 @@ function paintAlerts() {
   $('alertsbtn').textContent = 'Email alerts: ' + (emailAlerts ? 'On' : 'Off');
   $('alertsbtn').title = 'Email me when a big project (set by an admin, $1 billion by default) is added to a map I can open';
 }
-const apiReply = d => (d.maps && apiMaps(d.maps), typeof d.alerts === 'boolean' && (emailAlerts = d.alerts, paintAlerts()), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
+const apiReply = d => (d.maps && apiMaps(d.maps), typeof d.alerts === 'boolean' && (emailAlerts = d.alerts, paintAlerts()), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', stars: d.stars, rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
   return r;
@@ -873,14 +873,13 @@ const thisMonth = () => new Date().getFullYear() * 12 + new Date().getMonth();
 // Filters that aren't a plain column match: start-date windows and "new or updated in the last 30 days".
 const SPECIAL = {
   Start: (it, v) => { const w = when(it.r['Start Date']), m = thisMonth(); return v === 'started' ? w < m : w >= m && w < m + Number(v); },
-  Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.key) || unstarred.has(it.key) : true,
+  Show: (it, v) => v === 'new' ? !!it.mark : v === 'starred' ? stars.has(it.r.id) || unstarred.has(it.r.id) : true,
 };
-// Starred projects: kept on this device, per sheet, until unstarred (signing out keeps them).
-const STARS = `stars_${sheet[0]}`;
+// Starred projects (ids), saved with the person's account; each load brings them. In the demo they last until reload.
+const STARS = `stars_${sheet[0]}`; // where they used to be kept, on this device: moved to the account by moveStars
 let stars = new Set();
 // Unstarred while viewing Starred: they stay listed (to re-star) until the view changes or the data reloads.
 let unstarred = new Set(), keepUnstarred = false;
-try { stars = new Set(JSON.parse(localStorage.getItem(STARS)) || []); } catch (e) { /* bad value: none starred */ }
 
 const pinCache = {};
 function pin(layer, icon, mark, name, active) {
@@ -1122,11 +1121,42 @@ async function change(body, it) {
 
 
 // Star or unstar a project (from its details or its list row), then update the details, Show dropdown and list.
-function toggleStar(k) {
-  stars.has(k) ? (stars.delete(k), unstarred.add(k)) : stars.add(k);
+function toggleStar(id) {
+  const on = !stars.has(id);
+  setStar(id, on);
+  if (DEMO) return;
+  saveStars([id], on).then(keepStars, () => { setStar(id, !on); flash("Couldn't save the star. Check your connection and try again."); });
+}
+function setStar(id, on) {
+  on ? stars.add(id) : (stars.delete(id), unstarred.add(id));
   keepUnstarred = true;
-  localStorage.setItem(STARS, JSON.stringify([...stars]));
   paintStar();
+  refreshShowMenu();
+}
+async function saveStars(ids, on) {
+  const res = await fetch(`${API}/stars?company=${COMPANY}&map=${sheet[0]}`, { method: 'POST',
+    headers: { Authorization: 'Bearer ' + credential()?.[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, on }) });
+  if ((await res.json()).error) throw new Error('not saved');
+}
+// So the copy saved on this device (shown first, and offline) has the same stars.
+function keepStars() {
+  try {
+    const copy = JSON.parse(localStorage.getItem(SAVED));
+    if (copy) localStorage.setItem(SAVED, JSON.stringify({ ...copy, stars: [...stars].sort((a, b) => a - b) }));
+  } catch (e) { /* the next load brings them */ }
+}
+// Stars made before they were saved to accounts (by name and address, on this device): send them once, then drop them.
+async function moveStars() {
+  let keys = [];
+  try { keys = JSON.parse(localStorage.getItem(STARS)) || []; } catch (e) { /* bad value: nothing to move */ }
+  if (!keys.length || !items.length) return; // no rows to match against: leave them for a later load
+  const ids = items.filter(it => keys.includes(it.key)).map(it => it.r.id);
+  try {
+    for (let i = 0; i < ids.length; i += 1000) await saveStars(ids.slice(i, i + 1000), true);
+  } catch (e) { return; } // still on the device: tried again on the next load
+  localStorage.removeItem(STARS);
+  ids.forEach(id => stars.add(id));
+  keepStars();
   refreshShowMenu();
 }
 async function share() {
@@ -1236,7 +1266,7 @@ let allMsgs = [];
 function drawMessages() {
   const show = document.getElementById('showhandled').checked, m = admin.querySelector('.msgs .msg');
   const rows = allMsgs.filter(x => show || !x.handled_at);
-  admin.querySelector('.inbox').innerHTML = rows.map(x => `<li class="${x.handled_at ? 'done' : ''}"><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
+  admin.querySelector('.inbox').innerHTML = rows.map(x => `<li class="${x.handled_at ? 'done' : ''}"><span class="who">${esc(x.name)}</span> <a href="mailto:${encodeURIComponent(x.email).replace('%40', '@')}">${esc(x.email)}</a>` +
     (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span>` +
     `<p>${esc(x.message)}</p><div class="macts"><button type="button" data-mh="${x.id}" data-to="${x.handled_at ? 0 : 1}">${x.handled_at ? 'Reopen' : 'Mark handled'}</button>` +
     `<button type="button" class="del" data-md="${x.id}">Delete</button></div></li>`).join('');
@@ -1521,7 +1551,7 @@ function setFull(full) {
 }
 function paintStar() {
   const b = detail.querySelector('.star');
-  if (b && shownItem) { b.innerHTML = starLabel(stars.has(shownItem.key)); b.setAttribute('aria-pressed', stars.has(shownItem.key)); }
+  if (b && shownItem) { b.innerHTML = starLabel(stars.has(shownItem.r.id)); b.setAttribute('aria-pressed', stars.has(shownItem.r.id)); }
 }
 detail.onclick = async e => {
   const b = e.target.closest('button'), it = shownItem;
@@ -1533,7 +1563,7 @@ detail.onclick = async e => {
   if (!it) return;
   if (b === grab) { if (swiped) swiped = false; else setFull(!detail.classList.contains('full')); }
   else if (b.matches('.more')) setFull(true);
-  else if (b.matches('.star')) { toggleStar(it.key); paintStar(); }
+  else if (b.matches('.star')) toggleStar(it.r.id);
   else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
   else if (b.matches('.edit')) editForm(it);
   else if (b.matches('.del')) {
@@ -1710,8 +1740,8 @@ function rowHtml(it, extra) {
     LAYERS[it.layer][0].split(' (')[0], it.r['Project Value'], it.r['Category']].filter(Boolean).map(esc).join(' · '); // tier in words, not only the swatch color
   return `<li${extra ? ' class="extra"' : ''}><button type="button" data-i="${it.i}"${it.key === picked ? ' class="selected"' : ''}><span class="swatch" style="background:${LAYERS[it.layer][1]}"></span>` +
       `<span class="name">${esc(it.r['Name'] || 'Untitled')}${it.mark ? `<span class="tag">${it.mark === 'new' ? 'New' : 'Updated'}</span>` : ''}</span>${meta ? `<span class="meta">${meta}</span>` : ''}</button>` +
-      `<button type="button" class="lstar${stars.has(it.key) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.key)}" ` +
-      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.key) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.key))}</button></li>`;
+      `<button type="button" class="lstar${stars.has(it.r.id) ? ' on' : ''}" data-s="${it.i}" aria-pressed="${stars.has(it.r.id)}" ` +
+      `aria-label="Star ${esc(it.r['Name'] || 'Untitled')}" title="${stars.has(it.r.id) ? 'Unstar' : 'Star'}">${starIcon(stars.has(it.r.id))}</button></li>`;
 }
 
 // Zoom to fit the given pins; maxZoom keeps a single pin from zooming in to street level.
@@ -1723,7 +1753,7 @@ function fit(list) {
 
 $('list').onclick = e => {
   const s = e.target.closest('button[data-s]');
-  if (s) { toggleStar(items[s.dataset.s].key); $('list').querySelector(`[data-s="${s.dataset.s}"]`)?.focus(); return; }
+  if (s) { toggleStar(items[s.dataset.s].r.id); $('list').querySelector(`[data-s="${s.dataset.s}"]`)?.focus(); return; }
   const btn = e.target.closest('button[data-i]');
   if (btn) goTo(items[btn.dataset.i]);
 };
@@ -1968,7 +1998,7 @@ const SAVED = `data_db_${sheet[0]}`; // not data_: the sheets' copies have no id
 // Saved copies, passes and change marks for every sheet.
 const PRIVACY = 'Signing in with Google gives this map your name and email address; only the email is used, to check it against ' +
   'the access list. A sign-in pass (good for up to 7 days) and a copy of the projects are kept on this device so the map opens ' +
-  'quickly; Sign out removes them. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
+  'quickly; Sign out removes them. Your starred projects are saved with your account. Deleting a project records who deleted it. Project data is served through Cloudflare, and ' +
   'addresses you look up are sent to OpenStreetMap to place them on the map. No ads, no tracking, nothing sold. ' +
   'Questions about your data: ask the map\'s owner.';
 const forgetSaved = () => Object.keys(localStorage).filter(k => /^(data|pass|changes|view)(_|$)/.test(k)).forEach(k => localStorage.removeItem(k));
@@ -2008,7 +2038,7 @@ function trackAge(reply) {
 const menu = (f, label, opts, cur) => `<select data-f="${f}" aria-label="${label}">` + opts.map(([v, text]) =>
   `<option value="${v}"${v && v === cur ? ' selected' : ''}>${text}</option>`).join('') + '</select>';
 function showMenu(cur) {
-  const changed = items.filter(it => it.mark).length, starred = items.filter(it => stars.has(it.key)).length;
+  const changed = items.filter(it => it.mark).length, starred = items.filter(it => stars.has(it.r.id)).length;
   if (!changed && !starred && cur !== 'starred') return '';
   return menu('Show', 'Show only new or starred projects', [['', 'Any project'],
     ...(changed ? [['new', `New or updated (${changed})`]] : []), ...(starred || cur === 'starred' ? [['starred', `Starred (${starred})`]] : [])], cur);
@@ -2031,6 +2061,7 @@ function refreshShowMenu() {
 function show(reply, again) {
   const data = rowsOf(reply);
   canEdit = !!reply?.canEdit;
+  if (!DEMO) stars = new Set(reply?.stars);
   $('addrow').hidden = !canEdit;
   trackAge(reply);
   if (!Array.isArray(data) || !data.length || !('Address' in data[0])) {
@@ -2123,8 +2154,10 @@ function use(reply, again) {
   try { localStorage.setItem(SAVED, JSON.stringify(reply)); }
   catch (e) { localStorage.removeItem(SAVED); } // too big for this device's storage: just don't keep a copy
   if (!again && savedReply && JSON.stringify(rowsOf(savedReply)) === JSON.stringify(rowsOf(reply)) &&
-    !!savedReply.canEdit === !!reply.canEdit && !!savedReply.canAdmin === !!reply.canAdmin) trackAge(reply);
+    !!savedReply.canEdit === !!reply.canEdit && !!savedReply.canAdmin === !!reply.canAdmin &&
+    String(savedReply.stars || []) === String(reply.stars || [])) trackAge(reply);
   else show(reply, again || !!savedReply);
+  if (reply?.stars) moveStars(); // only once the API knows about stars
 }
 // Offline use: sw.js keeps the page, map code and viewed tiles (not the data, which has its own saved copy).
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
