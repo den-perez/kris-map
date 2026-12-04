@@ -48,27 +48,27 @@ check "change log"        "$(npx wrangler d1 execute projects-map --local --pers
 M="localhost:$PORT/members?company=texdirt&map=us"
 member() { printf '{"email":"%s","role":"%s"}' "$1" "$2"; }
 check "editor can't admin"  "$(curl -s -H "$ED" "$M")" 'not an admin'
-check "admin lists people"  "$(curl -s -H "$AD" "$M")" '"members":[{"email":"ad@x.com","role":"admin","maps":["us","texas"]},{"email":"ed@x.com","role":"editor","maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","maps":["us","texas"]}]'
+check "admin lists people"  "$(curl -s -H "$AD" "$M")" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
 check "admin lists the maps" "$(curl -s -H "$AD" "$M")" '"maps":[{"key":"us","name":"US"},{"key":"texas","name":"Texas"}],"members"'
 check "admin opens every map" "$(curl -s -H "$AD" "localhost:$PORT/projects?company=texdirt&map=texas")" '"role":"admin"'
-check "add someone"         "$(curl -s -H "$AD" -X POST -d "$(member ' New@X.com ' viewer)" "$M")" '{"email":"new@x.com","role":"viewer","maps":["us","texas"]}'
+check "add someone"         "$(curl -s -H "$AD" -X POST -d "$(member ' New@X.com ' viewer)" "$M")" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}'
 check "newcomer can read"   "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" '"role":"viewer"'
-check "change role"         "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","maps":["us","texas"]}'
+check "change role"         "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
 withmaps() { printf '{"email":"%s","role":"%s","maps":%s}' "$1" "$2" "$3"; }
 NEW="Authorization: Bearer $(pass new@x.com)"; UT="localhost:$PORT/projects?company=texdirt&map=texas"
-check "limit to one map"    "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["texas"]')" "$M")" '{"email":"new@x.com","role":"viewer","maps":["texas"]}'
+check "limit to one map"    "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["texas"]')" "$M")" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["texas"]}'
 check "that map opens"      "$(curl -s -H "$NEW" "$UT")" '"role":"viewer","maps":[{"key":"texas","name":"Texas"}]'
 check "the other doesn't"   "$(curl -s -H "$NEW" "$U")" '"error":"not allowed","email":"new@x.com","maps":[{"key":"texas","name":"Texas"}]'
 check "needs a map"         "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '[]')" "$M")" 'bad maps'
 check "unknown map"         "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["mars"]')" "$M")" 'bad maps'
 check "other company's map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["us","texas","x"]')" "$M")" 'bad maps'
-check "role change keeps maps" "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","maps":["texas"]}'
-check "admin gets every map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com admin '["texas"]')" "$M")" '{"email":"new@x.com","role":"admin","maps":["us","texas"]}'
-check "demoted keeps both"  "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","maps":["us","texas"]}'
+check "role change keeps maps" "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["texas"]}'
+check "admin gets every map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com admin '["texas"]')" "$M")" '{"email":"new@x.com","role":"admin","alerts":true,"maps":["us","texas"]}'
+check "demoted keeps both"  "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
 check "bad role"            "$(curl -s -H "$AD" -X POST -d "$(member new@x.com owner)" "$M")" 'bad role'
 check "bad email"           "$(curl -s -H "$AD" -X POST -d "$(member nope viewer)" "$M")" 'bad email'
 check "not yourself"        "$(curl -s -H "$AD" -X POST -d "$(member AD@x.com viewer)" "$M")" '"error":"yourself"'
-check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin","maps":["us","texas"]},{"email":"ed@x.com","role":"editor","maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","maps":["us","texas"]}]'
+check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
 check "removed is out"      "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" '"error":"not allowed","email":"new@x.com","maps":[]'
 check "removal clears maps" "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --command "SELECT count(*) AS n FROM map_access a JOIN users u ON u.id = a.user_id WHERE u.email = 'new@x.com'" --json)" '"n": 0'
 H="localhost:$PORT/changes?company=texdirt&map=us"
@@ -84,6 +84,16 @@ check "restored is back"        "$(curl -s -H "$ED" "$U")" '"name":"School"'
 check "restore logged"          "$(curl -s -H "$AD" "$H")" '"action":"restore","who":"ad@x.com"'
 check "restore twice"           "$(curl -s -H "$AD" -X POST -d '{"restore":2}' "$H")" 'not found'
 check "restore bad body"        "$(curl -s -H "$AD" -X POST -d '{"restore":"x"}' "$H")" 'bad request'
+# Manage Access: alerts on/off per person
+check "list shows alerts"    "$(curl -s -H "$AD" "$M")" '"email":"vi@x.com","role":"viewer","alerts":true'
+check "admin turns one off"  "$(curl -s -H "$AD" -X POST -d '{"email":"vi@x.com","alerts":false}' "$M")" '"email":"vi@x.com","role":"viewer","alerts":false'
+check "off keeps role+maps"  "$(curl -s -H "$AD" "$M")" '"email":"vi@x.com","role":"viewer","alerts":false,"maps":["us","texas"]'
+check "admin sets own"       "$(curl -s -H "$AD" -X POST -d '{"email":"ad@x.com","alerts":false}' "$M")" '"email":"ad@x.com","role":"admin","alerts":false'
+check "alerts for non-member" "$(curl -s -H "$AD" -X POST -d '{"email":"zz@x.com","alerts":false}' "$M")" '"error":"not found"'
+check "alerts: other company" "$(curl -s -H "$AD" -X POST -d '{"email":"ad2@x.com","alerts":false}' "$M")" '"error":"not found"'
+check "editor can't set"     "$(curl -s -H "$ED" -X POST -d '{"email":"vi@x.com","alerts":true}' "$M")" 'not an admin'
+curl -s -H "$AD" -X POST -d '{"email":"vi@x.com","alerts":true}' "$M" >/dev/null
+curl -s -H "$AD" -X POST -d '{"email":"ad@x.com","alerts":true}' "$M" >/dev/null
 # $1B alerts: sent through the local simulation of the EMAIL binding, which logs each message
 check "small project: no email" "$(curl -s -H "$ED" -X POST -d '{"name":"Small","value_usd":999999999}' "$U" >/dev/null; sleep 2; grep -c 'To: ' "$T/log" || true)" '0'
 BIGP=$(curl -s -H "$ED" -X POST -d '{"name":"Giga <b>Plant</b>","value_usd":1000000000,"address":"1 Main St"}' "$U")
