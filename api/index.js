@@ -6,7 +6,7 @@
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
 //   POST   /contact  body {name, email, company?, message}  → {ok:true}   public (the landing page's contact form), saved in contact_requests
 //   GET    /messages        → {messages:[…]}  contact-form messages, admin only
-//   GET / POST / DELETE /members                        who has access: admin only, see members() below
+//   GET / POST / DELETE /members                        who has access, and to which maps: admin only, see members() below
 // updated_at is the project's as the client loaded it: if someone saved it since, the answer is 409
 // {error:'changed', project: <as it is now>} and nothing is written, so one person's edit never silently undoes another's.
 // Writes are logged to project_changes in the same transaction. Settings: DB (D1 binding), PASS_SECRET (secret).
@@ -37,9 +37,17 @@ export default {
     if (!email) return reply({ error: 'signin' }, 401);
     const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
-      JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?`)
+      JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?
+      AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id))`)
       .bind(email, p.get('company'), p.get('map')).first();
-    if (!me) return reply({ error: 'not allowed', email }, 403);
+    if (!me) {
+      // Not on this map. If they can open others in the company, say which, so the page can switch to one of them.
+      const { results: maps } = await env.DB.prepare(`SELECT mp.key, mp.name FROM users u JOIN memberships m ON m.user_id = u.id
+        JOIN companies c ON c.id = m.company_id JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ?
+        AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id)) ORDER BY mp.id`)
+        .bind(email, p.get('company')).all();
+      return reply({ error: 'not allowed', email, maps }, 403);
+    }
     if (route === 'members') return members(req, env, me, email);
     if (route === 'messages') return messages(req, env, me);
 
@@ -51,7 +59,8 @@ export default {
       const [{ results: [ver] }, { results: maps }] = await env.DB.batch([
         env.DB.prepare('SELECT count(*) AS n, max(updated_at) AS v FROM projects WHERE company_id = ? AND map_id = ?')
           .bind(me.company_id, me.map_id),
-        env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id), // names for the switcher
+        env.DB.prepare(`SELECT key, name FROM maps mp WHERE company_id = ? AND (? = 'admin' OR EXISTS
+          (SELECT 1 FROM map_access a WHERE a.user_id = ? AND a.map_id = mp.id)) ORDER BY id`).bind(me.company_id, me.role, me.user_id), // names for the switcher
       ]);
       const key = new Request(`${url.origin}/cached/${me.company_id}/${me.map_id}/${ver.n}/${encodeURIComponent(ver.v)}`);
       let list = await caches.default.match(key);
@@ -201,13 +210,17 @@ async function lookUp(q) {
   } catch (e) { return undefined; }
 }
 
-// Who can open the company's maps (admins only). Access is per company, so it covers every map.
-//   GET    /members                     → {me, members:[{email, role}]}
-//   POST   /members  {email, role}      adds someone, or changes their role → the list
+// Who can open the company's maps, and which of them (admins only). Admins open every map; everyone else only the maps
+// listed for them in map_access.
+//   GET    /members                     → {me, maps:[{key,name}], members:[{email, role, maps:[key]}]}
+//   POST   /members  {email, role, maps?}  adds someone, or changes their role or maps → the list
+//          maps: the keys they can open (at least one, except for admins, who always get all). Left out, a new person gets
+//          every map and an existing one keeps theirs.
 //   DELETE /members  {email}            takes their access away → the list
 // Nobody can change or remove themselves, so the company always keeps the admin who is doing it.
 async function members(req, env, me, myEmail) {
   if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  const { results: allMaps } = await env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id).all();
   if (req.method !== 'GET') {
     let b = null;
     try { b = JSON.parse(await req.text()); } catch (e) { /* checked below */ }
@@ -216,19 +229,43 @@ async function members(req, env, me, myEmail) {
     if (email === myEmail) return reply({ error: 'yourself' }, 400);
     if (req.method === 'POST') {
       if (!['viewer', 'editor', 'admin'].includes(b.role)) return reply({ error: 'bad role' }, 400);
-      await env.DB.batch([
+      const keys = allMaps.map(m => m.key);
+      let want = null; // null: leave their maps as they are (everything, for someone new)
+      if (b.role === 'admin') want = keys;
+      else if (b.maps !== undefined) {
+        if (!Array.isArray(b.maps) || !b.maps.length || b.maps.some(k => !keys.includes(k))) return reply({ error: 'bad maps' }, 400);
+        want = [...new Set(b.maps)];
+      }
+      const stmts = [
         env.DB.prepare('INSERT INTO users (email) VALUES (?) ON CONFLICT (email) DO NOTHING').bind(email),
         env.DB.prepare(`INSERT INTO memberships (company_id, user_id, role) SELECT ?, id, ? FROM users WHERE email = ?
           ON CONFLICT (company_id, user_id) DO UPDATE SET role = excluded.role`).bind(me.company_id, b.role, email),
-      ]);
+      ];
+      if (want) {
+        stmts.push(env.DB.prepare(`DELETE FROM map_access WHERE user_id = (SELECT id FROM users WHERE email = ?)
+          AND map_id IN (SELECT id FROM maps WHERE company_id = ?)`).bind(email, me.company_id));
+        for (const k of want) stmts.push(env.DB.prepare(`INSERT INTO map_access (user_id, map_id) SELECT u.id, mp.id FROM users u, maps mp
+          WHERE u.email = ? AND mp.company_id = ? AND mp.key = ?`).bind(email, me.company_id, k));
+      } else {
+        stmts.push(env.DB.prepare(`INSERT OR IGNORE INTO map_access (user_id, map_id) SELECT u.id, mp.id FROM users u, maps mp
+          WHERE u.email = ? AND mp.company_id = ? AND NOT EXISTS (SELECT 1 FROM map_access a JOIN maps m2 ON m2.id = a.map_id
+            WHERE a.user_id = u.id AND m2.company_id = mp.company_id)`).bind(email, me.company_id));
+      }
+      await env.DB.batch(stmts);
     } else if (req.method === 'DELETE') {
-      await env.DB.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = (SELECT id FROM users WHERE email = ?)')
-        .bind(me.company_id, email).run();
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = (SELECT id FROM users WHERE email = ?)').bind(me.company_id, email),
+        env.DB.prepare(`DELETE FROM map_access WHERE user_id = (SELECT id FROM users WHERE email = ?)
+          AND map_id IN (SELECT id FROM maps WHERE company_id = ?)`).bind(email, me.company_id),
+      ]);
     } else return reply({ error: 'bad request' }, 405);
   }
-  const { results } = await env.DB.prepare(`SELECT u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id
-    WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
-  return reply({ me: myEmail, members: results });
+  const { results } = await env.DB.prepare(`SELECT u.email, m.role, (SELECT group_concat(mp.key) FROM map_access a JOIN maps mp ON mp.id = a.map_id
+      WHERE a.user_id = u.id AND mp.company_id = m.company_id) AS maps
+    FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
+  const out = results.map(u => ({ email: u.email, role: u.role,
+    maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)) }));
+  return reply({ me: myEmail, maps: allMaps, members: out });
 }
 
 // The landing page's contact form messages, newest first (admins of the OWNER company only, last 100).

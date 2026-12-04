@@ -13,3 +13,7 @@ CREATE INDEX project_changes_by_project ON project_changes(project_id, at);
 CREATE TABLE stars (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, starred_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, project_id));
 -- Added 2026-12-03: messages from the landing page's contact form (POST /contact).
 CREATE TABLE contact_requests (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL, company TEXT, message TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+-- Added 2026-12-04: which maps each person can open (admins open every map). Run once on an existing database; the second
+-- statement gives everyone who is already a member every map they had before.
+CREATE TABLE map_access (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, map_id INTEGER NOT NULL REFERENCES maps(id) ON DELETE CASCADE, PRIMARY KEY (user_id, map_id));
+-- INSERT INTO map_access (user_id, map_id) SELECT m.user_id, mp.id FROM memberships m JOIN maps mp ON mp.company_id = m.company_id;
