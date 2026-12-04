@@ -6,9 +6,9 @@ def swap(old, new):
     assert s.count(old) == 1, 'index.html changed, fix make-test-page.py: ' + old[:70]
     s = s.replace(old, new)
 
-swap('<title>Projects Map</title>', '<title>TEST Projects Map</title>')
-swap('document.title = `${sheet[1]} Projects Map`;\n  labelToggle', 'document.title = `TEST ${sheet[1]} Projects Map`;\n  labelToggle')
-swap('document.title = `${sheet[1]} Projects Map`;\n', 'document.title = `TEST ${sheet[1]} Projects Map`;\n')
+swap('<title>Project</title>', '<title>TEST Project</title>')
+swap('document.title = `Project`;\n  labelToggle', 'document.title = `TEST Project`;\n  labelToggle')
+swap('document.title = `Project`;\n', 'document.title = `TEST Project`;\n')
 # Own storage, so the test page can't sign you out of the live map or overwrite its saved copy (same site).
 swap("<script>\n// Not inside other sites' pages", """<script>
 // TEST COPY (made by make-test-page.py): every saved key is prefixed "test:" so it never touches the live map's.
