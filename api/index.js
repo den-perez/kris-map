@@ -231,8 +231,13 @@ async function members(req, env, me, myEmail) {
     try { b = JSON.parse(await req.text()); } catch (e) { /* checked below */ }
     const email = typeof b?.email === 'string' ? b.email.trim().toLowerCase() : '';
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'bad email' }, 400);
-    if (email === myEmail) return reply({ error: 'yourself' }, 400);
-    if (req.method === 'POST') {
+    if (req.method === 'POST' && b.role === undefined && typeof b.alerts === 'boolean') {
+      // Only the $1B email alerts on or off, for someone on this company (an admin may set their own too).
+      const done = await env.DB.prepare(`UPDATE users SET email_alerts = ? WHERE email = ? AND id IN
+        (SELECT user_id FROM memberships WHERE company_id = ?)`).bind(b.alerts ? 1 : 0, email, me.company_id).run();
+      if (!done.meta.changes) return reply({ error: 'not found' }, 404);
+    } else if (email === myEmail) return reply({ error: 'yourself' }, 400);
+    else if (req.method === 'POST') {
       if (!['viewer', 'editor', 'admin'].includes(b.role)) return reply({ error: 'bad role' }, 400);
       const keys = allMaps.map(m => m.key);
       let want = null; // null: leave their maps as they are (everything, for someone new)
@@ -265,10 +270,10 @@ async function members(req, env, me, myEmail) {
       ]);
     } else return reply({ error: 'bad request' }, 405);
   }
-  const { results } = await env.DB.prepare(`SELECT u.email, m.role, (SELECT group_concat(mp.key) FROM map_access a JOIN maps mp ON mp.id = a.map_id
+  const { results } = await env.DB.prepare(`SELECT u.email, u.email_alerts, m.role, (SELECT group_concat(mp.key) FROM map_access a JOIN maps mp ON mp.id = a.map_id
       WHERE a.user_id = u.id AND mp.company_id = m.company_id) AS maps
     FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
-  const out = results.map(u => ({ email: u.email, role: u.role,
+  const out = results.map(u => ({ email: u.email, role: u.role, alerts: !!u.email_alerts,
     maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)) }));
   return reply({ me: myEmail, maps: allMaps, members: out });
 }

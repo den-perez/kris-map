@@ -1115,7 +1115,7 @@ const status = $('status'), panel = $('panel'), tab = $('shut');
 // Admin page (admins; the API checks again on every request): who can open the maps, as viewer, editor or admin.
 const admin = $('admin'), people = admin.querySelector('.people'), addForm = admin.querySelector('.add');
 const ROLES = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
-let adminMaps = []; // the company's maps, from the last list
+let adminMaps = [], adminMe = ''; // the company's maps, and who is signed in, from the last list
 // The Add form's map boxes: every map ticked to start; an Admin always gets every map, so the boxes lock.
 function drawAddMaps() {
   const ticked = new Set([...addForm.querySelectorAll('input[name=maps]:checked')].map(c => c.value));
@@ -1144,7 +1144,7 @@ async function adminDo(method, body, msg) {
       out = await res.json();
     } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
     if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
-    adminMaps = out.maps || [];
+    adminMaps = out.maps || []; adminMe = out.me;
     drawAddMaps();
     admin.querySelector('.users').innerHTML = out.members.map(u => `<li><span class="em">${esc(u.email)}${u.email === out.me ? ' (you)' : ''}</span>` +
       `<select data-em="${esc(u.email)}" aria-label="Access for ${esc(u.email)}"${u.email === out.me ? ' disabled' : ''}>` +
@@ -1152,7 +1152,9 @@ async function adminDo(method, body, msg) {
       (u.email === out.me ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) +
       `<div class="mapsel" role="group" aria-label="Maps ${esc(u.email)} can open"><span class="lead">Maps</span>` +
       adminMaps.map(m => `<label><input type="checkbox" data-em="${esc(u.email)}" data-map="${esc(m.key)}"${u.maps?.includes(m.key) ? ' checked' : ''}` +
-        `${u.role === 'admin' || u.email === out.me ? ' disabled' : ''}><span>${esc(m.name)}</span></label>`).join('') + '</div></li>').join('');
+        `${u.role === 'admin' || u.email === out.me ? ' disabled' : ''}><span>${esc(m.name)}</span></label>`).join('') + '</div>' +
+      `<div class="mapsel" role="group" aria-label="Emails for ${esc(u.email)}"><span class="lead">Emails</span>` +
+      `<label><input type="checkbox" data-em="${esc(u.email)}" data-alerts${u.alerts ? ' checked' : ''}><span>New $1B+ projects</span></label></div></li>`).join('');
     m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
     return true;
   } catch (err) {
@@ -1291,6 +1293,12 @@ addForm.onsubmit = async ev => {
 admin.querySelector('.users').onchange = async ev => {
   const el = ev.target, email = el.dataset.em, li = el.closest('li');
   if (!email) return;
+  if ('alerts' in el.dataset) { // the $1B email alerts for this person, on or off (their own row works too)
+    const on = el.checked;
+    if (!await adminDo('POST', { email, alerts: on }, 'Saving…')) adminDo('GET', null, 'Loading people…');
+    else if (email === adminMe) { emailAlerts = on; paintAlerts(); } // keep the gear menu's line in step
+    return;
+  }
   const role = li.querySelector('select').value;
   const maps = [...li.querySelectorAll('input[data-map]:checked')].map(c => c.dataset.map);
   if (!maps.length && role !== 'admin') { // would leave them with no map: put the box back
