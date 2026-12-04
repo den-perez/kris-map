@@ -10,6 +10,11 @@ routes = [{ pattern = "api.texdirt.com", custom_domain = true }]
 # Every minute: give map positions to projects that have an address but none (placeProjects in index.js).
 triggers = { crons = ["* * * * *"] }
 
+# Emails about $1B+ projects (alertBig in index.js), sent with Cloudflare Email Service: needs the Workers Paid plan and
+# texdirt.com under Compute > Email Service > Email Sending in the dashboard. The test copy has no binding, so it sends nothing.
+[[send_email]]
+name = "EMAIL"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "projects-map"

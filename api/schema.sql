@@ -17,3 +17,9 @@ CREATE TABLE contact_requests (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email
 -- statement gives everyone who is already a member every map they had before.
 CREATE TABLE map_access (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, map_id INTEGER NOT NULL REFERENCES maps(id) ON DELETE CASCADE, PRIMARY KEY (user_id, map_id));
 -- INSERT INTO map_access (user_id, map_id) SELECT m.user_id, mp.id FROM memberships m JOIN maps mp ON mp.company_id = m.company_id;
+-- Added 2026-12-04: emails about $1B+ projects. email_alerts is each person's on/off (on by default); alerted_at is set on a
+-- project once its alert has been sent, so it never repeats. The UPDATE marks every project already at $1B+ as done, so
+-- turning the emails on doesn't send one for each. Run these once on an existing database.
+ALTER TABLE users ADD COLUMN email_alerts INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE projects ADD COLUMN alerted_at TEXT;
+UPDATE projects SET alerted_at = datetime('now') WHERE value_usd >= 1000000000;

@@ -84,6 +84,42 @@ check "restored is back"        "$(curl -s -H "$ED" "$U")" '"name":"School"'
 check "restore logged"          "$(curl -s -H "$AD" "$H")" '"action":"restore","who":"ad@x.com"'
 check "restore twice"           "$(curl -s -H "$AD" -X POST -d '{"restore":2}' "$H")" 'not found'
 check "restore bad body"        "$(curl -s -H "$AD" -X POST -d '{"restore":"x"}' "$H")" 'bad request'
+# $1B alerts: sent through the local simulation of the EMAIL binding, which logs each message
+check "small project: no email" "$(curl -s -H "$ED" -X POST -d '{"name":"Small","value_usd":999999999}' "$U" >/dev/null; sleep 2; grep -c 'To: ' "$T/log" || true)" '0'
+BIGP=$(curl -s -H "$ED" -X POST -d '{"name":"Giga <b>Plant</b>","value_usd":1000000000,"address":"1 Main St"}' "$U")
+check "big project created" "$BIGP" '"name":"Giga <b>Plant</b>"'
+sleep 3
+check "email to admin"   "$(grep -c 'To: ad@x.com' "$T/log" || true)" '1'
+check "email to editor"  "$(grep -c 'To: ed@x.com' "$T/log" || true)" '1'
+check "email to viewer"  "$(grep -c 'To: vi@x.com' "$T/log" || true)" '1'
+check "not to others"    "$(grep -c 'To: ad2@x.com' "$T/log" || true)" '0'
+BID=$(echo "$BIGP" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).project.id))')
+SMALL=$(curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s).projects.find(x=>x.name==="Small");console.log(p.id+" "+p.updated_at)})')
+SID=${SMALL%% *}; SUP=${SMALL#* }
+check "edit up to \$1B"  "$(curl -s -H "$ED" -X PATCH -d "$(printf '{"value_usd":2500000000,"updated_at":"%s"}' "$SUP")" "localhost:$PORT/projects/$SID?company=texdirt&map=us")" '"value_usd":2500000000'
+sleep 3
+check "edit sent emails" "$(grep -c 'To: vi@x.com' "$T/log" || true)" '2'
+V2=$(curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).projects.find(x=>x.name==="Small").updated_at))')
+curl -s -H "$ED" -X PATCH -d "$(printf '{"value_usd":900000000,"updated_at":"%s"}' "$V2")" "localhost:$PORT/projects/$SID?company=texdirt&map=us" >/dev/null
+V3=$(curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).projects.find(x=>x.name==="Small").updated_at))')
+curl -s -H "$ED" -X PATCH -d "$(printf '{"value_usd":3000000000,"updated_at":"%s"}' "$V3")" "localhost:$PORT/projects/$SID?company=texdirt&map=us" >/dev/null
+sleep 3
+check "never twice"      "$(grep -c 'To: vi@x.com' "$T/log" || true)" '2'
+check "alerts default on" "$(curl -s -H "$VI" "$U")" '"alerts":true'
+S="localhost:$PORT/settings?company=texdirt&map=us"
+check "alerts off"       "$(curl -s -H "$VI" -X POST -d '{"alerts":false}' "$S")" '{"alerts":false}'
+check "alerts show off"  "$(curl -s -H "$VI" "$U")" '"alerts":false'
+check "settings bad body" "$(curl -s -H "$VI" -X POST -d '{"alerts":"x"}' "$S")" 'bad request'
+curl -s -H "$ED" -X POST -d '{"name":"Third","value_usd":4000000000}' "$U" >/dev/null; sleep 3
+check "opted out gets none" "$(grep -c 'To: vi@x.com' "$T/log" || true)" '2'
+check "alerts on again"  "$(curl -s -H "$VI" -X POST -d '{"alerts":true}' "$S")" '{"alerts":true}'
+UT=$(node -e 'const c=require("crypto");console.log(c.createHmac("sha256","localtest").update("unsub:2").digest("base64url"))')
+UL="localhost:$PORT/unsubscribe?u=2&t=$UT"
+check "unsub page"       "$(curl -s "$UL")" 'Turn off these emails'
+check "GET changes nothing" "$(curl -s -H "$VI" "$U")" '"alerts":true'
+check "unsub POST"       "$(curl -s -X POST -d 'List-Unsubscribe=One-Click' "$UL")" 'Done'
+check "unsub turned off" "$(curl -s -H "$VI" "$U")" '"alerts":false'
+check "unsub bad token"  "$(curl -s -X POST "localhost:$PORT/unsubscribe?u=3&t=$UT")" 'valid.'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 C="localhost:$PORT/contact"
 check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'
