@@ -302,7 +302,7 @@ async function sendAlert(env, user, pr, mapKey, origin, test) {
   const value = money(pr.value_usd);
   const facts = [['Value', value], ['Address', pr.address], ['Category', pr.category], ['Tier', pr.tier], ['Status', pr.status],
     ['General contractor', pr.general_contractor], ['Zone', pr.zone]].filter(f => f[1]);
-  const open = `${SITE}/map?sheet=${encodeURIComponent(mapKey)}`, stop = await unsubLink(env, user.id, origin);
+  const open = `${SITE}/?sheet=${encodeURIComponent(mapKey)}`, stop = await unsubLink(env, user.id, origin);
   const lead = test ? 'This is a test of the big-project email. No project was added.' : `A project of ${value} was added to the map.`;
   return env.EMAIL.send({
     from: ALERT_FROM, to: user.email, subject: (test ? 'TEST: ' : '') + `New ${value} project: ${pr.name}`,

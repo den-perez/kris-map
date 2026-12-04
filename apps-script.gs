@@ -296,7 +296,7 @@ function onEdit(e) {
 
 // The fast map: a Cloudflare Worker (worker/index.js) keeps a copy of this sheet's map columns and Access list and
 // answers the map in well under a second. Script properties: WORKER_URL (https://….workers.dev), SHEET_KEY (this
-// sheet's key in map.html's SHEETS, e.g. texas) and PASS_SECRET (the same value as the Worker's).
+// sheet's key in index.html's SHEETS, e.g. texas) and PASS_SECRET (the same value as the Worker's).
 function pushToMap() {
   const props = PropertiesService.getScriptProperties();
   const worker = props.getProperty('WORKER_URL'), key = props.getProperty('SHEET_KEY');

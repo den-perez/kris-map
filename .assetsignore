@@ -2,7 +2,8 @@
 # re-included with "!" below, so a new file stays off the site until it's listed here.
 *
 !/index.html
-!/map.html
+!/home.html
+!/_redirects
 !/test.html
 !/sw.js
 !/manifest.webmanifest

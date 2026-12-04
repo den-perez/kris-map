@@ -2,7 +2,7 @@
 
 A live map of construction projects. Each time the page opens it asks the sheet's Apps Script web app for the **Master** tab, so edits to the sheet show up on the next refresh. The sheets themselves stay private: the web app runs as the sheet owner and returns only the columns the map needs.
 
-**Landing page:** https://texdirt.com/ (`index.html`). **Map:** https://texdirt.com/map (`map.html`) (formerly https://den-perez.github.io/kris-map/, which now redirects here)
+**Map:** https://texdirt.com/ (`index.html`; the sign-in page is just the Google button). **Landing page:** https://texdirt.com/home (`home.html`, reached from the gear menu, and it sends visitors who aren't signed in back to the map). `/map` redirects to `/` (formerly https://den-perez.github.io/kris-map/, which now redirects here)
 
 **Publishing a change to the website:** texdirt.com is the `texdirt` Worker on Kris's Cloudflare account, which serves the files in this folder. It deploys itself: Cloudflare watches `main` (Worker **texdirt → Settings → Builds**) and runs `npx wrangler deploy` from the repo's top folder about a minute after each merge. Each build shows under the Worker's **Deployments**. The settings are in `wrangler.toml`. Only the files listed in `.assetsignore` go up, so add any new page or image there. To deploy by hand instead, run `CLOUDFLARE_ACCOUNT_ID=03100d746ee571e508eb0d08bb00db4b npx wrangler deploy` from the top folder of an up-to-date `main`.
 
@@ -54,8 +54,8 @@ Zoomed in to street level, each pin shows its project name beside it. On phones,
 
 Each sheet has its own link:
 
-- Texas: https://texdirt.com/map (the default)
-- US: https://texdirt.com/map?sheet=us
+- Texas: https://texdirt.com/ (the default)
+- US: https://texdirt.com/?sheet=us
 
 The sheet needs an `Address` column. A name column can be `Name` or `Project Name`; a tier column can be `Tier / Priority` or `Tier`. An Address written as `lat, lng` (e.g. `31.80693, -106.6574`) is used as the pin location directly.
 
@@ -84,7 +84,7 @@ Setup, once:
 2. https://dash.cloudflare.com → **Storage & Databases → KV → Create** a namespace (e.g. `kris-map-data`).
 3. **Workers & Pages → Create → Worker** (e.g. `kris-map-data`) → **Edit code**: paste `worker/index.js` → **Deploy**.
 4. In the Worker's **Settings → Bindings**, add the KV namespace with the name `DATA`. Under **Settings → Variables and Secrets**, add a **Secret** `PASS_SECRET` with the value from step 1. Note the Worker's URL (`https://kris-map-data.<account>.workers.dev`).
-5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `map.html` (`texas` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
+5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `index.html` (`texas` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
 6. In each sheet: reload, then **Map → Connect to the fast map** and allow the permissions it asks for. It pushes the first copy and checks for changes every minute after that. Run it again after pasting a newer `apps-script.gs`, so the check runs on the current timing.
 7. Put the Worker's URL in `WORKER` near the top of `index.html` and push. Until then the map keeps reading from the web apps.
 

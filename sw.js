@@ -1,10 +1,10 @@
 // Lets the map open with no signal: keeps the page, its map code and icons, and map tiles already viewed.
 // The sheet's data and sign-in never go through here (the page keeps its own saved copy of the data).
 // After changing a file this caches forever (icons, manifest), bump APP so phones fetch it again.
-const APP = 'app-v3', TILES = 'tiles-v1', MAX_TILES = 1000; // roughly 30 MB of tiles at most
+const APP = 'app-v5', TILES = 'tiles-v1', MAX_TILES = 1000; // roughly 30 MB of tiles at most
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(['map', 'manifest.webmanifest', 'icon-192.png', 'favicon-32.png'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(['/', 'manifest.webmanifest', 'icon-192.png', 'favicon-32.png'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
   // Only the map itself (not test.html or other pages here) becomes the saved offline page.
-  if (req.mode === 'navigate' && url.origin === location.origin && url.pathname === '/map') e.respondWith(page(req));
+  if (req.mode === 'navigate' && url.origin === location.origin && url.pathname === '/') e.respondWith(page(req));
   else if (TILE_HOSTS.includes(url.hostname)) e.respondWith(cacheFirst(e, TILES, true));
   else if (STATIC_HOSTS.includes(url.hostname) || (url.origin === location.origin && !url.search && req.mode !== 'navigate')) e.respondWith(cacheFirst(e, APP));
   // Anything else (the sheet's web app, Google sign-in) goes straight to the network as usual.
@@ -28,14 +28,14 @@ self.addEventListener('fetch', e => {
 // The page: the network's copy when it answers within 4 seconds, so updates show at once; otherwise the saved one.
 async function page(req) {
   const cache = await caches.open(APP);
-  const net = fetch(req).then(res => { if (res.ok) cache.put('map', res.clone()); return res; });
+  const net = fetch(req).then(res => { if (res.ok) cache.put('/', res.clone()); return res; });
   net.catch(() => {}); // offline: handled below
   const slow = new Promise(r => setTimeout(r, 4000));
   try {
     const res = await Promise.race([net, slow]);
     if (res) return res;
   } catch (err) { /* offline */ }
-  return (await cache.match('map')) || net;
+  return (await cache.match('/')) || net;
 }
 
 // Tiles are requested with CORS (crossOrigin on the tile layers), so only real, readable images are kept.
