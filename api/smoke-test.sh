@@ -185,4 +185,28 @@ check "retry: bad body"       "$(curl -s -H "$AD" -X POST -d '{"retry":"all"}' "
 # Last seen
 check "last seen shown"       "$(curl -s -H "$AD" "$M")" '"last_seen":"20'
 check "never seen is null"    "$(curl -s -H "$AD" -X POST -d "$(member brandnew@x.com viewer)" "$M")" '"email":"brandnew@x.com","role":"viewer","alerts":true,"maps":["us","texas"],"last_seen":null'
+# Stars: each person's own, any role
+ST="localhost:$PORT/stars?company=texdirt&map=us"
+star() { printf '{"ids":%s,"on":%s}' "$1" "$2"; }
+check "viewer can star"        "$(curl -s -H "$VI" -X POST -d "$(star '[2]' true)" "$ST")" '{"ok":true}'
+check "star comes back"        "$(curl -s -H "$VI" "$U")" '"stars":[2]'
+check "not someone else's"     "$(curl -s -H "$ED" "$U")" '"stars":[]'
+curl -s -H "$VI" -X POST -d "$(star '[1,2,99999]' true)" "$ST" >/dev/null
+check "other map's id ignored" "$(curl -s -H "$VI" "$U")" '"stars":[2]'
+check "twice is fine"          "$(curl -s -H "$VI" -X POST -d "$(star '[2]' true)" "$ST")" '{"ok":true}'
+check "unstar"                 "$(curl -s -H "$VI" -X POST -d "$(star '[2]' false)" "$ST" >/dev/null; curl -s -H "$VI" "$U")" '"stars":[]'
+check "stars: bad body"        "$(curl -s -H "$VI" -X POST -d "$(star '["2"]' true)" "$ST")" 'bad request'
+check "stars: no sign-in"      "$(curl -s -X POST -d "$(star '[2]' true)" "$ST")" '"error":"signin"'
+check "stars: not a member"    "$(curl -s -H "Authorization: Bearer $(pass no@x.com)" -X POST -d "$(star '[2]' true)" "$ST")" '"not allowed"'
+# Contact form: reply-link characters and limits
+send() { curl -s -H "CF-Connecting-IP: $1" -X POST -d "$(printf '{"name":"Pat","email":"%s","message":"Hi"}' "${2:-pat@x.com}")" "$C"; }
+stored() { npx wrangler d1 execute projects-map --local --persist-to "$T" --command "$1" --json; }
+check "contact: no hidden copy" "$(send 10.0.0.1 'pat@x.com?bcc=e%40evil.com')" 'valid email'
+for i in 1 2 3 4 5; do send 10.0.0.1 >/dev/null; done
+check "contact: sixth from one address" "$(send 10.0.0.1)" 'Too many'
+check "contact: others still get in"    "$(send 10.0.0.2)" '{"ok":true}'
+check "contact: address is hashed"      "$(stored "SELECT count(*) AS n FROM contact_requests WHERE sender LIKE '%10.0.0%' OR sender IS NULL")" '"n": 0'
+stored 'DELETE FROM contact_requests' >/dev/null
+SENDS=""; for i in $(seq 1 45); do send "10.1.0.$i" >/dev/null & SENDS="$SENDS $!"; done; wait $SENDS
+check "contact: 30 an hour at once"     "$(stored 'SELECT count(*) AS n FROM contact_requests')" '"n": 30'
 exit $fail

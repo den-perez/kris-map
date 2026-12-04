@@ -1,6 +1,7 @@
 // Projects API on Cloudflare D1 (test copy; the live map still uses worker/ + the sheets).
 // Every request: Authorization: Bearer <pass or Google sign-in token>, plus ?company=<slug>&map=<key>.
-//   GET    /projects        → {role, maps:[{key,name}], projects:[…], pass?}   any member (viewer, editor, admin)
+//   GET    /projects        → {role, maps:[{key,name}], projects:[…], stars:[id], pass?}   any member (viewer, editor, admin)
+//   POST   /stars    body {ids:[id], on}  → {ok:true}   any member: their own stars on this map
 //   POST   /projects        body {name, …fields}  → {project}   editor or admin
 //   PATCH  /projects/<id>   body {updated_at, …fields} → {project}   editor or admin
 //   DELETE /projects/<id>   body {updated_at}          → {ok:true}   editor or admin (soft delete: sets deleted_at)
@@ -29,7 +30,7 @@ export default {
     if (url.pathname === '/unsubscribe') return unsubscribe(req, env, url); // the link in an alert email: no sign-in, a signed link instead
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members', 'messages', 'changes', 'settings', 'alerts', 'positions'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages', 'changes', 'settings', 'alerts', 'positions', 'stars'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -59,17 +60,21 @@ export default {
     if (route === 'settings') return settings(req, env, me);
     if (route === 'alerts') return alertSettings(req, env, me, email);
     if (route === 'positions') return positions(req, env, me);
+    if (route === 'stars') return stars(req, env, me);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
       // and passed through untouched: building it costs ~25 ms of Worker CPU, over the free plan's 10 ms.
       // Every save sets updated_at (a delete too), so a save gives a new label and the next load rebuilds it.
       // shortcut: an edit made straight in the database without setting updated_at shows up only after a day.
-      const [{ results: [ver] }, { results: maps }] = await env.DB.batch([
+      const [{ results: [ver] }, { results: maps }, { results: starred }] = await env.DB.batch([
         env.DB.prepare('SELECT count(*) AS n, max(updated_at) AS v FROM projects WHERE company_id = ? AND map_id = ?')
           .bind(me.company_id, me.map_id),
         env.DB.prepare(`SELECT key, name FROM maps mp WHERE company_id = ? AND (? = 'admin' OR EXISTS
           (SELECT 1 FROM map_access a WHERE a.user_id = ? AND a.map_id = mp.id)) ORDER BY id`).bind(me.company_id, me.role, me.user_id), // names for the switcher
+        env.DB.prepare(`SELECT s.project_id AS id FROM stars s JOIN projects pr ON pr.id = s.project_id
+          WHERE s.user_id = ? AND pr.company_id = ? AND pr.map_id = ? AND pr.deleted_at IS NULL ORDER BY s.project_id`)
+          .bind(me.user_id, me.company_id, me.map_id), // this person's own, so not part of the cached list
       ]);
       const key = new Request(`${url.origin}/cached/${me.company_id}/${me.map_id}/${ver.n}/${encodeURIComponent(ver.v)}`);
       let list = await caches.default.match(key);
@@ -80,7 +85,7 @@ export default {
         list = new Response(json, { headers: { 'Cache-Control': 'max-age=86400' } });
         ctx.waitUntil(caches.default.put(key, list.clone()));
       }
-      const out = { role: me.role, maps, alerts: !!me.email_alerts };
+      const out = { role: me.role, maps, alerts: !!me.email_alerts, stars: starred.map(s => s.id) };
       // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
       if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
       return reply(new Blob([JSON.stringify(out).slice(0, -1) + ',"projects":', await list.blob(), '}']));
@@ -377,6 +382,21 @@ async function settings(req, env, me) {
   return reply({ alerts: body.alerts });
 }
 
+// A person's stars, saved with their account. POST /stars {ids:[project id], on: true|false} → {ok:true}
+// Ids that aren't projects on this map are ignored.
+async function stars(req, env, me) {
+  if (req.method !== 'POST') return reply({ error: 'bad request' }, 405);
+  let b; try { b = JSON.parse(await req.text()); } catch (e) { b = null; }
+  if (!b || typeof b.on !== 'boolean' || !Array.isArray(b.ids) || !b.ids.length || b.ids.length > 1000 ||
+    !b.ids.every(id => Number.isSafeInteger(id) && id > 0)) return reply({ error: 'bad request' }, 400);
+  const mine = `SELECT id FROM projects WHERE company_id = ? AND map_id = ? AND id IN (SELECT value FROM json_each(?))`;
+  const args = [me.company_id, me.map_id, JSON.stringify(b.ids)];
+  await (b.on
+    ? env.DB.prepare(`INSERT OR IGNORE INTO stars (user_id, project_id) SELECT ?, id FROM (${mine} AND deleted_at IS NULL)`).bind(me.user_id, ...args)
+    : env.DB.prepare(`DELETE FROM stars WHERE user_id = ? AND project_id IN (${mine})`).bind(me.user_id, ...args)).run();
+  return reply({ ok: true });
+}
+
 // The link in an alert email. GET shows a button (so a mail scanner opening the link can't switch it off); the
 // button, or a mail app's one-tap unsubscribe, POSTs here and turns that person's alerts off.
 async function unsubscribe(req, env, url) {
@@ -480,8 +500,10 @@ function clean(body) {
   return out;
 }
 
-// Public contact form. A hidden 'website' field catches bots (they fill it, we pretend it worked); at most 30 saved an hour in all, so a flood can't fill the database.
-// shortcut: no per-visitor limit, add one (or Turnstile) if the global cap is ever hit by spam.
+// Public contact form. A hidden 'website' field catches bots (they fill it, we pretend it worked). At most 5 saved an hour
+// from one address and 30 in all, so one sender can't block everyone else and a flood can't fill the database.
+// The address is kept only as a keyed hash (sender).
+// shortcut: senders using many addresses can still use up the 30; add Turnstile if that ever happens.
 async function contact(req, env) {
   if (req.method !== 'POST') return reply({ error: 'not found' }, 404);
   let b = null;
@@ -491,11 +513,17 @@ async function contact(req, env) {
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const name = str(b.name, 100), email = str(b.email, 200), company = str(b.company, 150), message = str(b.message, 2000);
   if (!name) return reply({ error: 'Please enter your name.' }, 400);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: 'Please enter a valid email address.' }, 400);
+  // No ? & % : the admin's reply link is a mailto:, where they would add a hidden copy or body text.
+  if (!/^[^\s@?&%]+@[^\s@?&%]+\.[^\s@?&%]+$/.test(email)) return reply({ error: 'Please enter a valid email address.' }, 400);
   if (!message) return reply({ error: 'Please tell us what you need.' }, 400);
-  const { n } = await env.DB.prepare("SELECT count(*) AS n FROM contact_requests WHERE created_at > datetime('now', '-1 hour')").first();
-  if (n >= 30) return reply({ error: 'Too many messages right now. Please try again later.' }, 429);
-  await env.DB.prepare('INSERT INTO contact_requests (name, email, company, message) VALUES (?, ?, ?, ?)').bind(name, email, company, message).run();
+  const sender = await sign('ip:' + (req.headers.get('CF-Connecting-IP') || ''), env);
+  // Counted and saved in one statement, so requests arriving together can't all slip under the limit.
+  const saved = await env.DB.prepare(`INSERT INTO contact_requests (name, email, company, message, sender)
+    SELECT ?, ?, ?, ?, ?
+    WHERE (SELECT count(*) FROM contact_requests WHERE created_at > datetime('now', '-1 hour')) < 30
+      AND (SELECT count(*) FROM contact_requests WHERE created_at > datetime('now', '-1 hour') AND sender = ?) < 5`)
+    .bind(name, email, company, message, sender, sender).run();
+  if (!saved.meta.changes) return reply({ error: 'Too many messages right now. Please try again later.' }, 429);
   return reply({ ok: true });
 }
 
