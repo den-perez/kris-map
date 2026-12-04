@@ -44,8 +44,8 @@ Zoomed in to street level, each pin shows its project name beside it. On phones,
 
 Each sheet has its own link:
 
-- Austin Metro: https://texdirt.com/?sheet=austin
-- US: https://texdirt.com/?sheet=us (default)
+- Texas: https://texdirt.com/map (the default)
+- US: https://texdirt.com/map?sheet=us
 
 The sheet needs an `Address` column. A name column can be `Name` or `Project Name`; a tier column can be `Tier / Priority` or `Tier`. An Address written as `lat, lng` (e.g. `31.80693, -106.6574`) is used as the pin location directly.
 
@@ -74,7 +74,7 @@ Setup, once:
 2. https://dash.cloudflare.com → **Storage & Databases → KV → Create** a namespace (e.g. `kris-map-data`).
 3. **Workers & Pages → Create → Worker** (e.g. `kris-map-data`) → **Edit code**: paste `worker/index.js` → **Deploy**.
 4. In the Worker's **Settings → Bindings**, add the KV namespace with the name `DATA`. Under **Settings → Variables and Secrets**, add a **Secret** `PASS_SECRET` with the value from step 1. Note the Worker's URL (`https://kris-map-data.<account>.workers.dev`).
-5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `index.html` (`austin` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
+5. In **each** sheet's Apps Script → **Project Settings → Script properties**: set `PASS_SECRET` to the same value, `WORKER_URL` to the Worker's URL, and `SHEET_KEY` to that sheet's key from `SHEETS` in `map.html` (`texas` or `us`). Paste the latest `apps-script.gs` and redeploy (new version).
 6. In each sheet: reload, then **Map → Connect to the fast map** and allow the permissions it asks for. It pushes the first copy and checks for changes every minute after that. Run it again after pasting a newer `apps-script.gs`, so the check runs on the current timing.
 7. Put the Worker's URL in `WORKER` near the top of `index.html` and push. Until then the map keeps reading from the web apps.
 
