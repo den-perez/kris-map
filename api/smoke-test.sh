@@ -7,10 +7,10 @@ trap 'kill $DEV 2>/dev/null; rm -rf "$T"' EXIT
 npx wrangler d1 execute projects-map --local --persist-to "$T" --file schema.sql >/dev/null
 npx wrangler d1 execute projects-map --local --persist-to "$T" --command "
   INSERT INTO companies (id, name, slug) VALUES (1, 'TexDirt', 'texdirt'), (2, 'Other', 'other');
-  INSERT INTO maps (id, company_id, key, name) VALUES (1, 1, 'us', 'US'), (2, 1, 'austin', 'Austin'), (3, 2, 'us', 'US');
+  INSERT INTO maps (id, company_id, key, name) VALUES (1, 1, 'us', 'US'), (2, 1, 'texas', 'Texas'), (3, 2, 'us', 'US');
   INSERT INTO users (id, email) VALUES (1, 'ed@x.com'), (2, 'vi@x.com'), (3, 'ad@x.com'), (4, 'ad2@x.com');
   INSERT INTO memberships (company_id, user_id, role) VALUES (1, 1, 'editor'), (1, 2, 'viewer'), (1, 3, 'admin'), (2, 4, 'admin');
-  INSERT INTO projects (company_id, map_id, name) VALUES (1, 2, 'Austin only');" >/dev/null
+  INSERT INTO projects (company_id, map_id, name) VALUES (1, 2, 'Texas only');" >/dev/null
 printf 'PASS_SECRET=localtest\n' > "$T/vars"
 npx wrangler dev --local --persist-to "$T" --env-file "$T/vars" --port $PORT >"$T/log" 2>&1 & DEV=$!
 for i in $(seq 1 40); do curl -s "localhost:$PORT" >/dev/null && break; sleep 1; done
@@ -26,7 +26,7 @@ check "not a member"      "$(curl -s -H "Authorization: Bearer $(pass no@x.com)"
 check "create"            "$(curl -s -H "$ED" -X POST -d '{"name":" School ","value_usd":5,"lat":30.2,"evil":1}' "$U")" '"id":2,"name":"School"'
 check "create needs name" "$(curl -s -H "$ED" -X POST -d '{"status":"x"}' "$U")" 'name required'
 check "bad lat"           "$(curl -s -H "$ED" -X POST -d '{"name":"a","lat":99}' "$U")" 'bad lat'
-check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer","maps":[{"key":"us","name":"US"},{"key":"austin","name":"Austin"}]'
+check "viewer can read"   "$(curl -s -H "$VI" "$U")" '"role":"viewer","maps":[{"key":"us","name":"US"},{"key":"texas","name":"Texas"}]'
 check "viewer can't edit" "$(curl -s -H "$VI" -X PATCH -d '{"status":"x"}' "localhost:$PORT/projects/2?company=texdirt&map=us")" 'read only'
 P2="localhost:$PORT/projects/2?company=texdirt&map=us"
 v() { curl -s -H "$ED" "$U" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).projects.find(p=>p.id===2).updated_at))'; }
