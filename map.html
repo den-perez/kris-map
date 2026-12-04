@@ -1399,9 +1399,13 @@ function paintStar() {
 }
 detail.onclick = async e => {
   const b = e.target.closest('button'), it = shownItem;
-  if (!b || !it) return;
-  if (b.matches('.back, .x')) closeDetail();
-  else if (b === grab) { if (swiped) swiped = false; else setFull(!detail.classList.contains('full')); }
+  if (!b) return;
+  if (b.matches('.back, .x')) { // also while adding a project, when no project is open (it is null)
+    closeDetail();
+    return;
+  }
+  if (!it) return;
+  if (b === grab) { if (swiped) swiped = false; else setFull(!detail.classList.contains('full')); }
   else if (b.matches('.more')) setFull(true);
   else if (b.matches('.star')) { toggleStar(it.key); paintStar(); }
   else if (b.matches('.copy')) copyText(it.r['Address'], 'Address copied.');
