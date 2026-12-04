@@ -151,8 +151,25 @@ export default {
     }
     return reply({ error: 'bad request' }, 405);
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(placeProjects(env)); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(placeProjects(env)); ctx.waitUntil(alertMissed(env)); },
 };
+
+// Projects can reach the database without going through this API (a SQL import, the D1 console), and then no save ever
+// calls alertBig. Every minute, send the email for any such project: added in the last CATCHUP_HOURS, at or over its
+// company's amount, never emailed about and never tried (a failed send isn't retried every minute). Changing the amount or
+// resuming paused emails marks the projects already over it as done (alertSettings), so this never sends a backlog.
+const CATCHUP_HOURS = 48;
+async function alertMissed(env) {
+  if (!env.EMAIL) return;
+  try {
+    const { results } = await env.DB.prepare(`SELECT ${COLS.split(', ').map(c => 'p.' + c).join(', ')}, p.company_id, p.map_id,
+        mp.key AS map_key FROM projects p JOIN companies c ON c.id = p.company_id JOIN maps mp ON mp.id = p.map_id
+      WHERE p.alerted_at IS NULL AND p.deleted_at IS NULL AND c.alerts_on = 1 AND p.value_usd >= coalesce(c.alert_usd, ?)
+        AND p.created_at >= datetime('now', ?) AND NOT EXISTS (SELECT 1 FROM alert_log a WHERE a.project_id = p.id)
+      ORDER BY p.id LIMIT 10`).bind(BIG_USD, `-${CATCHUP_HOURS} hours`).all();
+    for (const p of results) await alertBig(env, { company_id: p.company_id, map_id: p.map_id }, p.map_key, p, null);
+  } catch (e) { console.error('alertMissed', e); }
+}
 
 // Projects that reach the database without a map position (an import, say; the map's own form always sets one) are
 // looked up on OpenStreetMap from their address. A run every minute stops after ~50 s and 40 lookups, so it
@@ -354,8 +371,14 @@ async function alertSettings(req, env, me, myEmail) {
     if (!b || typeof b !== 'object') return reply({ error: 'bad request' }, 400);
     if (b.alert_usd !== undefined && !(Number.isSafeInteger(b.alert_usd) && b.alert_usd >= 1e6 && b.alert_usd <= 1e12)) return reply({ error: 'bad amount' }, 400);
     if (b.alerts_on !== undefined && typeof b.alerts_on !== 'boolean') return reply({ error: 'bad request' }, 400);
+    const was = await env.DB.prepare('SELECT alert_usd, alerts_on FROM companies WHERE id = ?').bind(me.company_id).first();
     if (b.alert_usd !== undefined) await env.DB.prepare('UPDATE companies SET alert_usd = ? WHERE id = ?').bind(b.alert_usd, me.company_id).run();
     if (b.alerts_on !== undefined) await env.DB.prepare('UPDATE companies SET alerts_on = ? WHERE id = ?').bind(b.alerts_on ? 1 : 0, me.company_id).run();
+    // A new amount, or resuming, counts every project already over the amount as done, so alertMissed sends no backlog.
+    if ((b.alert_usd !== undefined && b.alert_usd !== was.alert_usd) || (b.alerts_on === true && !was.alerts_on)) {
+      await env.DB.prepare(`UPDATE projects SET alerted_at = ${NOW} WHERE company_id = ? AND alerted_at IS NULL AND deleted_at IS NULL
+        AND value_usd >= ?`).bind(me.company_id, b.alert_usd ?? was.alert_usd).run();
+    }
     if (b.test) {
       if (!env.EMAIL) testError = 'This copy of the API has no email connection.';
       else {
