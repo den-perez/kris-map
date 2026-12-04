@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Projects Map</title>
+<title>Project</title>
 <!-- "Add to Home Screen": icon, name and full-screen launch. -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -701,7 +701,7 @@ function apiMaps(maps) {
   if (before === now && SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
   apiNames(names); // the switcher, title and phone button were drawn with the old names
   drawSwitcher();
-  document.title = `${sheet[1]} Projects Map`;
+  document.title = `Project`;
 }
 // Demo (?demo=1): made-up projects around Texas so people can try the map without signing in. Same column names as the sheet.
 const DEMO_ROWS = [
@@ -1430,7 +1430,7 @@ admin.querySelector('.users').onclick = ev => {
   const email = ev.target.dataset?.rm;
   if (email && confirm(`Remove ${email}? They won't be able to open any of the maps.`)) adminDo('DELETE', { email }, `Removing ${email}…`);
 };
-document.title = `${sheet[1]} Projects Map`;
+document.title = `Project`;
 
 // Sheet switcher: reloads the page with ?sheet=<key>, so each view has its own shareable link.
 drawSwitcher();
