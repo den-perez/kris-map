@@ -472,12 +472,18 @@
   #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   #admin .users button { color: #C62828; }
   #admin .close { font-weight: 600; }
-  #admin .msgs { border-top: 1px solid #ddd; }
+  #admin .tabs { display: flex; gap: 6px; padding: 8px 16px 0; border-bottom: 1px solid #ddd; overflow-x: auto; }
+  #admin .tabs button { font: inherit; font-size: 14px; font-weight: 600; color: #555; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+  #admin .tabs button[aria-selected="true"] { color: #0277BD; border-bottom-color: #0277BD; }
+  #admin .tabs .nbadge { margin-left: 6px; }
+  html.dark #admin .tabs, html.dark #admin .atop { border-color: #333; }
+  html.dark #admin .tabs button { color: #A7B0B7; }
+  html.dark #admin .tabs button[aria-selected="true"] { color: #5CC2F5; border-bottom-color: #5CC2F5; }
+  @media (pointer: coarse) { #admin .tabs button { min-height: 44px; } }
   #admin .inbox { list-style: none; padding: 0; margin: 4px 0 12px; }
   #admin .inbox li { padding: 10px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   #admin .inbox .who { font-weight: 600; }
   #admin .inbox .when, #admin .inbox .co { color: #666; font-size: 12px; }
-  #admin .hist { border-top: 1px solid #ddd; }
   #admin .log { list-style: none; padding: 0; margin: 4px 0 12px; }
   #admin .log li { padding: 9px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; font-size: 14px; }
   #admin .log .what { font-weight: 600; }
@@ -487,7 +493,7 @@
   #admin .log .when { color: #666; font-size: 12px; }
   #admin .log .diff { margin: 3px 0 0; color: #444; font-size: 13px; }
   #admin .log button, #admin .hist .more { margin-top: 4px; }
-  html.dark #admin .hist, html.dark #admin .log li { border-color: #333; }
+  html.dark #admin .log li { border-color: #333; }
   html.dark #admin .log .act { background: #2B3640; color: #CFD8DC; }
   html.dark #admin .log .act.delete { background: #4A2020; color: #FFB4B4; }
   html.dark #admin .log .act.create, html.dark #admin .log .act.restore { background: #1E3D2A; color: #A8E6BD; }
@@ -566,8 +572,13 @@ darkQuery.addEventListener('change', applyTheme);
 </div>
 <dialog id="admin" aria-labelledby="admin-title">
   <div class="atop"><h2 id="admin-title">Admin</h2><button type="button" class="close">Close</button></div>
+  <div class="tabs" role="tablist" aria-label="Admin sections">
+    <button type="button" role="tab" id="tab-access" data-tab="access" aria-selected="true">Manage Access</button>
+    <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-selected="false">Messages</button>
+    <button type="button" role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
+  </div>
   <div class="abody">
-    <fieldset class="people">
+    <fieldset class="people" data-pane="access" role="tabpanel" aria-labelledby="tab-access">
       <h3>People who can open the maps</h3>
       <form class="add">
         <label>Google email<input name="email" type="email" required autocomplete="off"></label>
@@ -579,12 +590,12 @@ darkQuery.addEventListener('change', applyTheme);
       <ul class="users"></ul>
       <p class="hint">Tick the maps each person can open (admins always open every map). People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
     </fieldset>
-    <section class="people msgs">
+    <section class="people msgs" data-pane="messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
       <h3>Messages from the contact form</h3>
       <p class="msg" aria-live="polite"></p>
       <ul class="inbox"></ul>
     </section>
-    <section class="people hist">
+    <section class="people hist" data-pane="history" role="tabpanel" aria-labelledby="tab-history" hidden>
       <h3>History of changes to this map</h3>
       <p class="msg" aria-live="polite"></p>
       <ul class="log"></ul>
@@ -1154,6 +1165,8 @@ function paintInbox() {
     if (newMsgs) gear.insertAdjacentHTML('beforeend', `<span class="nbadge" aria-hidden="true">${newMsgs}</span>`);
     gear.setAttribute('aria-label', 'Account and settings' + (newMsgs ? ` (${newMsgs} new ${newMsgs === 1 ? 'message' : 'messages'})` : ''));
   }
+  const tm = $('tab-messages');
+  if (tm) tm.innerHTML = 'Messages' + (newMsgs ? `<span class="nbadge" aria-label=", ${newMsgs} new">${newMsgs}</span>` : '');
   if (adm) adm.innerHTML = 'Admin' + (newMsgs ? `<span class="nbadge" aria-label=", ${newMsgs} new">${newMsgs}</span>` : '');
 }
 async function checkInbox() {
@@ -1238,12 +1251,26 @@ admin.querySelector('.log').onclick = async ev => {
     m.textContent = 'Restored. Reload the map to see it.';
   } catch (err) { m.textContent = err.message; m.classList.add('err'); b.disabled = false; }
 };
+// Three sections, one shown at a time; each loads when it's opened.
+function showTab(name) {
+  admin.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  admin.querySelectorAll('[data-pane]').forEach(el => { el.hidden = el.dataset.pane !== name; });
+  admin.querySelector('.abody').scrollTop = 0;
+  if (name === 'access') adminDo('GET', null, 'Loading people…');
+  else if (name === 'messages') loadMessages();
+  else loadHistory(false);
+}
+admin.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
+admin.querySelector('.tabs').onkeydown = ev => { // arrow keys move between the tabs
+  if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+  const tabs = [...admin.querySelectorAll('.tabs [data-tab]')], i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = tabs[(i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus(); showTab(next.dataset.tab); ev.preventDefault();
+};
 function openAdmin() {
-  $('admin-title').textContent = 'Admin · People';
   admin.showModal();
-  adminDo('GET', null, 'Loading people…');
-  loadMessages();
-  loadHistory(false);
+  showTab('access');
 }
 admin.querySelector('.close').onclick = () => admin.close();
 addForm.onsubmit = async ev => {
