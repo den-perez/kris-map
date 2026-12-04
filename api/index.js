@@ -29,7 +29,7 @@ export default {
     if (url.pathname === '/unsubscribe') return unsubscribe(req, env, url); // the link in an alert email: no sign-in, a signed link instead
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members', 'messages', 'changes', 'settings'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages', 'changes', 'settings', 'alerts'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -53,6 +53,7 @@ export default {
     if (route === 'messages') return messages(req, env, me);
     if (route === 'changes') return changes(req, env, me, p);
     if (route === 'settings') return settings(req, env, me);
+    if (route === 'alerts') return alertSettings(req, env, me, email);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -102,7 +103,7 @@ export default {
           .bind(me.company_id, me.map_id, me.user_id, ...Object.values(fields)),
         log('last_insert_rowid()', [], 'create', fields),
       ]);
-      ctx.waitUntil(alertBig(env, me, p.get('map'), ins.results[0]));
+      ctx.waitUntil(alertBig(env, me, p.get('map'), ins.results[0], null));
       return reply({ project: ins.results[0] }, 201);
     }
 
@@ -135,7 +136,7 @@ export default {
           .bind(...names.map(k => diff[k][1]), me.user_id, id, body.updated_at),
         log('?', [id], 'update', diff),
       ]);
-      if (upd.results.length && diff.value_usd && !(old.value_usd >= BIG_USD)) ctx.waitUntil(alertBig(env, me, p.get('map'), upd.results[0]));
+      if (upd.results.length && diff.value_usd) ctx.waitUntil(alertBig(env, me, p.get('map'), upd.results[0], old.value_usd));
       return upd.results.length ? reply({ project: upd.results[0] }) : changed();
     }
     return reply({ error: 'bad request' }, 405);
@@ -278,44 +279,88 @@ async function members(req, env, me, myEmail) {
   return reply({ me: myEmail, maps: allMaps, members: out });
 }
 
-// A project of $1 billion or more, new or edited up to it, emails everyone who can open its map (admins and the people
-// ticked for it) who hasn't turned alerts off. Once per project: alerted_at is set by whichever save gets there first,
-// so a value that goes down and up again doesn't repeat it. Sent with Cloudflare Email Service (the EMAIL binding),
-// from ALERT_FROM's address, which needs texdirt.com set up under Email Sending. With no binding (the test copy) nothing is sent.
-// Each email carries a signed unsubscribe link; the gear menu on the map turns alerts back on.
+// A project at or over the alert amount (BIG_USD, $1 billion unless an admin changed it), new or edited up to it, emails
+// everyone who can open its map (admins and the people ticked for it) who hasn't turned alerts off, unless an admin has
+// paused alerts. Once per project: alerted_at is set by whichever save gets there first, so a value that goes down and up
+// again doesn't repeat it (nor does one raised past a threshold that was lifted later). Each email's result goes in alert_log.
+// Sent with Cloudflare Email Service (the EMAIL binding), from ALERT_FROM's address, which needs texdirt.com set up under
+// Email Sending. With no binding (the test copy) nothing is sent. Each email carries a signed unsubscribe link; the gear
+// menu on the map turns alerts back on.
 const BIG_USD = 1e9;
 const ALERT_FROM = { email: 'alerts@texdirt.com', name: 'TexDirt Projects Map' };
 const SITE = 'https://texdirt.com';
 const h = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const money = v => v >= 1e9 ? '$' + (v / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' billion' : '$' + (v / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' million';
 async function unsubLink(env, userId, origin) { return `${origin}/unsubscribe?u=${userId}&t=${await sign('unsub:' + userId, env)}`; }
-async function alertBig(env, me, mapKey, pr, origin = 'https://api.texdirt.com') {
+// One alert email to one person, as a Promise. `test` marks the sample an admin sends to check delivery.
+async function sendAlert(env, user, pr, mapKey, origin, test) {
+  const value = money(pr.value_usd);
+  const facts = [['Value', value], ['Address', pr.address], ['Category', pr.category], ['Tier', pr.tier], ['Status', pr.status],
+    ['General contractor', pr.general_contractor], ['Zone', pr.zone]].filter(f => f[1]);
+  const open = `${SITE}/map?sheet=${encodeURIComponent(mapKey)}`, stop = await unsubLink(env, user.id, origin);
+  const lead = test ? 'This is a test of the big-project email. No project was added.' : `A project of ${value} was added to the map.`;
+  return env.EMAIL.send({
+    from: ALERT_FROM, to: user.email, subject: (test ? 'TEST: ' : '') + `New ${value} project: ${pr.name}`,
+    text: `${lead}\n\n${pr.name}\n${facts.map(f => `${f[0]}: ${f[1]}`).join('\n')}\n\nOpen the map: ${open}\n\nTo stop these emails: ${stop}\n`,
+    html: `<p>${h(lead)}</p><h2 style="margin:0 0 8px">${h(pr.name)}</h2>` +
+      `<table cellpadding="3" style="border-collapse:collapse">${facts.map(f => `<tr><td style="color:#666">${h(f[0])}</td><td>${h(f[1])}</td></tr>`).join('')}</table>` +
+      `<p><a href="${h(open)}">Open the map</a></p><p style="color:#888;font-size:12px">You get this because you can open this map. <a href="${h(stop)}">Stop these emails</a>.</p>`,
+    headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  });
+}
+const logAlert = (env, companyId, pr, email, ok, err) => env.DB.prepare(
+  'INSERT INTO alert_log (company_id, project_id, project_name, email, status, error) VALUES (?, ?, ?, ?, ?, ?)')
+  .bind(companyId, pr.id ?? null, pr.name ?? null, email, ok ? 'sent' : 'failed', ok ? null : String(err?.message || err).slice(0, 300));
+// oldValue: the project's value before this save (null for a new project).
+async function alertBig(env, me, mapKey, pr, oldValue, origin = 'https://api.texdirt.com') {
   try {
-    if (!env.EMAIL || !(pr.value_usd >= BIG_USD)) return;
+    if (!env.EMAIL) return;
+    const co = await env.DB.prepare('SELECT alert_usd, alerts_on FROM companies WHERE id = ?').bind(me.company_id).first();
+    const limit = co?.alert_usd || BIG_USD;
+    if (!co?.alerts_on || !(pr.value_usd >= limit) || oldValue >= limit) return;
     const claim = await env.DB.prepare(`UPDATE projects SET alerted_at = ${NOW} WHERE id = ? AND alerted_at IS NULL`).bind(pr.id).run();
     if (!claim.meta.changes) return;
     const { results: people } = await env.DB.prepare(`SELECT u.id, u.email FROM users u JOIN memberships m ON m.user_id = u.id
       WHERE m.company_id = ? AND u.email_alerts = 1 AND (m.role = 'admin' OR EXISTS
         (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = ?)) LIMIT 40`).bind(me.company_id, me.map_id).all();
-    const value = '$' + (pr.value_usd / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' billion';
-    const facts = [['Value', value], ['Address', pr.address], ['Category', pr.category], ['Tier', pr.tier], ['Status', pr.status],
-      ['General contractor', pr.general_contractor], ['Zone', pr.zone]].filter(f => f[1]);
-    const open = `${SITE}/map?sheet=${encodeURIComponent(mapKey)}`;
-    const sent = await Promise.allSettled(people.map(async u => {
-      const stop = await unsubLink(env, u.id, origin);
-      return env.EMAIL.send({
-        from: ALERT_FROM, to: u.email, subject: `New ${value} project: ${pr.name}`,
-        text: `A project of ${value} was added to the map.\n\n${pr.name}\n${facts.map(f => `${f[0]}: ${f[1]}`).join('\n')}\n\nOpen the map: ${open}\n\nTo stop these emails: ${stop}\n`,
-        html: `<p>A project of <b>${h(value)}</b> was added to the map.</p><h2 style="margin:0 0 8px">${h(pr.name)}</h2>` +
-          `<table cellpadding="3" style="border-collapse:collapse">${facts.map(f => `<tr><td style="color:#666">${h(f[0])}</td><td>${h(f[1])}</td></tr>`).join('')}</table>` +
-          `<p><a href="${h(open)}">Open the map</a></p><p style="color:#888;font-size:12px">You get this because you can open this map. <a href="${h(stop)}">Stop these emails</a>.</p>`,
-        headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-      });
-    }));
+    const sent = await Promise.allSettled(people.map(u => sendAlert(env, u, pr, mapKey, origin, false)));
+    if (people.length) await env.DB.batch(people.map((u, i) => logAlert(env, me.company_id, pr, u.email, sent[i].status === 'fulfilled', sent[i].reason)));
     if (people.length && sent.every(r => r.status === 'rejected')) { // nothing went out: let the next save try again
       console.error('alert email failed', sent[0].reason);
       await env.DB.prepare('UPDATE projects SET alerted_at = NULL WHERE id = ?').bind(pr.id).run();
     }
   } catch (e) { console.error('alertBig', e); }
+}
+
+// The admins' alert settings.
+//   GET  /alerts → {alert_usd, alerts_on, can_send, log:[{at, project_name, email, status, error}]}   (latest 50)
+//   POST /alerts {alert_usd?: whole dollars 1M–1T, alerts_on?: bool, test?: true}  → the same as GET
+//        test sends a sample email to the admin who asked (to check delivery) and logs it; its error is returned as `test_error`.
+async function alertSettings(req, env, me, myEmail) {
+  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  let testError = null;
+  if (req.method === 'POST') {
+    let b; try { b = JSON.parse(await req.text()); } catch (e) { b = null; }
+    if (!b || typeof b !== 'object') return reply({ error: 'bad request' }, 400);
+    if (b.alert_usd !== undefined && !(Number.isSafeInteger(b.alert_usd) && b.alert_usd >= 1e6 && b.alert_usd <= 1e12)) return reply({ error: 'bad amount' }, 400);
+    if (b.alerts_on !== undefined && typeof b.alerts_on !== 'boolean') return reply({ error: 'bad request' }, 400);
+    if (b.alert_usd !== undefined) await env.DB.prepare('UPDATE companies SET alert_usd = ? WHERE id = ?').bind(b.alert_usd, me.company_id).run();
+    if (b.alerts_on !== undefined) await env.DB.prepare('UPDATE companies SET alerts_on = ? WHERE id = ?').bind(b.alerts_on ? 1 : 0, me.company_id).run();
+    if (b.test) {
+      if (!env.EMAIL) testError = 'This copy of the API has no email connection.';
+      else {
+        const sample = { id: null, name: 'Sample Project (test)', value_usd: (await env.DB.prepare('SELECT alert_usd FROM companies WHERE id = ?').bind(me.company_id).first()).alert_usd,
+          address: '100 Congress Ave, Austin, TX', category: 'Data Centers', tier: 'Tier 1', status: 'Planning' };
+        try { await sendAlert(env, { id: me.user_id, email: myEmail }, sample, new URL(req.url).searchParams.get('map'), new URL(req.url).origin, true); await logAlert(env, me.company_id, sample, myEmail, true).run(); }
+        catch (e) { testError = String(e?.message || e).slice(0, 300); await logAlert(env, me.company_id, sample, myEmail, false, e).run(); }
+      }
+    }
+  } else if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
+  const co = await env.DB.prepare('SELECT alert_usd, alerts_on FROM companies WHERE id = ?').bind(me.company_id).first();
+  const { results: log } = await env.DB.prepare(`SELECT at, project_name, email, status, error FROM alert_log WHERE company_id = ? ORDER BY id DESC LIMIT 50`).bind(me.company_id).all();
+  const out = { alert_usd: co.alert_usd, alerts_on: !!co.alerts_on, can_send: !!env.EMAIL, log };
+  if (testError) out.test_error = testError;
+  return reply(out);
 }
 
 // A person's own settings. POST /settings {alerts: true|false} → {alerts}

@@ -130,6 +130,27 @@ check "GET changes nothing" "$(curl -s -H "$VI" "$U")" '"alerts":true'
 check "unsub POST"       "$(curl -s -X POST -d 'List-Unsubscribe=One-Click' "$UL")" 'Done'
 check "unsub turned off" "$(curl -s -H "$VI" "$U")" '"alerts":false'
 check "unsub bad token"  "$(curl -s -X POST "localhost:$PORT/unsubscribe?u=3&t=$UT")" 'valid.'
+# Alerts tab: amount, pause, log, test email
+A="localhost:$PORT/alerts?company=texdirt&map=us"
+count() { grep -c 'To: ad@x.com' "$T/log" || true; }
+check "alerts: editor refused" "$(curl -s -H "$ED" "$A")" 'not an admin'
+check "alerts: defaults"     "$(curl -s -H "$AD" "$A")" '"alert_usd":1000000000,"alerts_on":true,"can_send":true'
+check "alerts: log has sends" "$(curl -s -H "$AD" "$A")" '"project_name":"Giga <b>Plant</b>","email":"ad@x.com","status":"sent","error":null'
+check "alerts: amount too small" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":5}' "$A")" 'bad amount'
+check "alerts: amount not a number" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":"x"}' "$A")" 'bad amount'
+N0=$(count)
+check "alerts: raise amount" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":5000000000}' "$A")" '"alert_usd":5000000000'
+curl -s -H "$ED" -X POST -d '{"name":"Mid","value_usd":3000000000}' "$U" >/dev/null; sleep 3
+check "below new amount: none" "$(count)" "$N0"
+curl -s -H "$ED" -X POST -d '{"name":"Huge","value_usd":6000000000}' "$U" >/dev/null; sleep 3
+check "above new amount: sent" "$(count)" "$((N0 + 1))"
+check "alerts: pause"        "$(curl -s -H "$AD" -X POST -d '{"alerts_on":false}' "$A")" '"alerts_on":false'
+curl -s -H "$ED" -X POST -d '{"name":"WhilePaused","value_usd":9000000000}' "$U" >/dev/null; sleep 3
+check "paused: none"         "$(count)" "$((N0 + 1))"
+check "alerts: resume"       "$(curl -s -H "$AD" -X POST -d '{"alerts_on":true,"alert_usd":1000000000}' "$A")" '"alerts_on":true'
+check "alerts: test email"   "$(curl -s -H "$AD" -X POST -d '{"test":true}' "$A")" '"project_name":"Sample Project (test)","email":"ad@x.com","status":"sent"'
+sleep 2; check "test email arrives"   "$(count)" "$((N0 + 2))"
+check "alerts: other company's log" "$(curl -s -H "Authorization: Bearer $(pass ad2@x.com)" "localhost:$PORT/alerts?company=other&map=us")" '"log":[]'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 C="localhost:$PORT/contact"
 check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'

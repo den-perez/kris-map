@@ -493,6 +493,19 @@
   #admin .log .when { color: #666; font-size: 12px; }
   #admin .log .diff { margin: 3px 0 0; color: #444; font-size: 13px; }
   #admin .log button, #admin .hist .more { margin-top: 4px; }
+  #admin .alertform label { display: block; margin-bottom: 8px; color: #666; font-size: 12px; }
+  #admin .alertform label.chk { display: flex; align-items: center; gap: 8px; color: inherit; font-size: 14px; cursor: pointer; }
+  #admin .alertform input[type=number] { display: block; box-sizing: border-box; width: 100%; max-width: 220px; margin-top: 2px; font: inherit; font-size: 14px; color: #222; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
+  #admin .alertform .hint { margin: 4px 0 10px; }
+  #admin .testmail { font: inherit; color: #0277BD; background: none; border: 1px solid #0277BD; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  #admin .alog .bad { color: #C62828; }
+  #admin .alerts .alog { margin-top: 4px; }
+  #admin .alerts h3 + .alog, #admin .alerts .msg + h3 { margin-top: 16px; }
+  html.dark #admin .alertform label { color: #A7B0B7; }
+  html.dark #admin .alertform label.chk { color: inherit; }
+  html.dark #admin .alertform input[type=number] { background: #1B2125; color: #E6EAED; border-color: #3A444B; }
+  html.dark #admin .testmail { color: #5CC2F5; border-color: #5CC2F5; }
+  html.dark #admin .alog .bad { color: #FF8A80; }
   html.dark #admin .log li { border-color: #333; }
   html.dark #admin .log .act { background: #2B3640; color: #CFD8DC; }
   html.dark #admin .log .act.delete { background: #4A2020; color: #FFB4B4; }
@@ -576,6 +589,7 @@ darkQuery.addEventListener('change', applyTheme);
     <button type="button" role="tab" id="tab-access" data-tab="access" aria-selected="true">Manage Access</button>
     <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-selected="false">Messages</button>
     <button type="button" role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
+    <button type="button" role="tab" id="tab-alerts" data-tab="alerts" aria-selected="false">Alerts</button>
   </div>
   <div class="abody">
     <fieldset class="people" data-pane="access" role="tabpanel" aria-labelledby="tab-access">
@@ -594,6 +608,18 @@ darkQuery.addEventListener('change', applyTheme);
       <h3>Messages from the contact form</h3>
       <p class="msg" aria-live="polite"></p>
       <ul class="inbox"></ul>
+    </section>
+    <section class="people alerts" data-pane="alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
+      <h3>Emails about big new projects</h3>
+      <form class="alertform">
+        <label class="chk"><input type="checkbox" name="on"><span>Send these emails</span></label>
+        <label>Send when a project is worth at least ($ millions)<input name="mil" type="number" min="1" max="1000000" step="any" required inputmode="decimal"></label>
+        <p class="hint">1,000 is $1 billion. It emails everyone who can open that map (admins and the people ticked for it) once per project, when it's added or edited up to this amount. Each person can opt out under Manage Access. Changing the amount doesn't email about projects already on the map.</p>
+        <button class="save">Save</button> <button type="button" class="testmail">Send me a test email</button>
+      </form>
+      <p class="msg" aria-live="polite"></p>
+      <h3>Emails sent</h3>
+      <ul class="log alog"></ul>
     </section>
     <section class="people hist" data-pane="history" role="tabpanel" aria-labelledby="tab-history" hidden>
       <h3>History of changes to this map</h3>
@@ -696,7 +722,7 @@ function paintAlerts() {
   const row = $('alertslink'); if (!row) return;
   row.hidden = emailAlerts === null;
   $('alertsbtn').textContent = 'Email alerts: ' + (emailAlerts ? 'On' : 'Off');
-  $('alertsbtn').title = 'Email me when a project of $1 billion or more is added to a map I can open';
+  $('alertsbtn').title = 'Email me when a big project (set by an admin, $1 billion by default) is added to a map I can open';
 }
 const apiReply = d => (d.maps && apiMaps(d.maps), typeof d.alerts === 'boolean' && (emailAlerts = d.alerts, paintAlerts()), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
@@ -1041,6 +1067,7 @@ const API_ERRORS = {
   'name required': 'A project needs a name.',
   'bad email': 'Enter a whole email address, like name@gmail.com.',
   'bad maps': 'Pick at least one map for them, or remove them.',
+  'bad amount': 'Enter an amount between 1 and 1,000,000 (millions of dollars).',
   'yourself': "You can't change or remove your own access (so there's always an admin). Another admin can.",
 };
 async function change(body, it) {
@@ -1154,7 +1181,7 @@ async function adminDo(method, body, msg) {
       adminMaps.map(m => `<label><input type="checkbox" data-em="${esc(u.email)}" data-map="${esc(m.key)}"${u.maps?.includes(m.key) ? ' checked' : ''}` +
         `${u.role === 'admin' || u.email === out.me ? ' disabled' : ''}><span>${esc(m.name)}</span></label>`).join('') + '</div>' +
       `<div class="mapsel" role="group" aria-label="Emails for ${esc(u.email)}"><span class="lead">Emails</span>` +
-      `<label><input type="checkbox" data-em="${esc(u.email)}" data-alerts${u.alerts ? ' checked' : ''}><span>New $1B+ projects</span></label></div></li>`).join('');
+      `<label><input type="checkbox" data-em="${esc(u.email)}" data-alerts${u.alerts ? ' checked' : ''}><span>Big-project emails</span></label></div></li>`).join('');
     m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
     return true;
   } catch (err) {
@@ -1261,13 +1288,48 @@ admin.querySelector('.log').onclick = async ev => {
     m.textContent = 'Restored. Reload the map to see it.';
   } catch (err) { m.textContent = err.message; m.classList.add('err'); b.disabled = false; }
 };
-// Three sections, one shown at a time; each loads when it's opened.
+// Alerts tab: the amount, the on/off, a test email, and what was sent. POST sends only what's given.
+const alertForm = admin.querySelector('.alertform');
+async function alertsDo(method, body, msg) {
+  const m = admin.querySelector('.alerts .msg'), list = admin.querySelector('.alog');
+  m.textContent = msg; m.classList.remove('err');
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    let out;
+    try {
+      const res = await fetch(`${API}/alerts?company=${COMPANY}&map=${sheet[0]}`, { method, body: body && JSON.stringify(body),
+        headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' } });
+      out = await res.json();
+    } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
+    alertForm.elements.on.checked = out.alerts_on;
+    alertForm.elements.mil.value = out.alert_usd / 1e6;
+    list.innerHTML = out.log.map(x => `<li><span class="act ${x.status === 'sent' ? 'create' : 'delete'}">${x.status === 'sent' ? 'Sent' : 'Failed'}</span>` +
+      `<span class="what">${esc(x.project_name || 'Project')}</span> <span class="when">· to ${esc(x.email)} · ${esc(new Date(x.at.replace(' ', 'T') + 'Z').toLocaleString())}</span>` +
+      (x.error ? `<p class="diff bad">${esc(x.error)}</p>` : '') + '</li>').join('');
+    m.textContent = out.test_error ? `The test email failed: ${out.test_error}` : (body?.test ? 'Test email sent. Check your inbox (and spam).' : (body ? 'Saved.' : (out.log.length ? '' : 'No emails sent yet.')));
+    if (out.test_error) m.classList.add('err');
+    if (!out.can_send) { m.textContent = "This copy of the API can't send email, so nothing will go out."; m.classList.add('err'); }
+    return true;
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); return false; }
+}
+alertForm.onsubmit = ev => {
+  ev.preventDefault();
+  const usd = Math.round(Number(alertForm.elements.mil.value) * 1e6);
+  alertsDo('POST', { alert_usd: usd, alerts_on: alertForm.elements.on.checked }, 'Saving…');
+};
+alertForm.elements.on.onchange = () => alertsDo('POST', { alerts_on: alertForm.elements.on.checked }, 'Saving…');
+alertForm.querySelector('.testmail').onclick = () => alertsDo('POST', { test: true }, 'Sending…');
+
+// Four sections, one shown at a time; each loads when it's opened.
 function showTab(name) {
   admin.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
   admin.querySelectorAll('[data-pane]').forEach(el => { el.hidden = el.dataset.pane !== name; });
   admin.querySelector('.abody').scrollTop = 0;
   if (name === 'access') adminDo('GET', null, 'Loading people…');
   else if (name === 'messages') loadMessages();
+  else if (name === 'alerts') alertsDo('GET', null, 'Loading…');
   else loadHistory(false);
 }
 admin.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };

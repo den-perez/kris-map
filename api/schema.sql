@@ -23,3 +23,8 @@ CREATE TABLE map_access (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE
 ALTER TABLE users ADD COLUMN email_alerts INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE projects ADD COLUMN alerted_at TEXT;
 UPDATE projects SET alerted_at = datetime('now') WHERE value_usd >= 1000000000;
+-- Added 2026-12-04: the Admin page's Alerts tab. alert_usd is the amount that triggers an email (default $1 billion) and
+-- alerts_on pauses all of them; alert_log keeps the result of each email sent. Run these once on an existing database.
+ALTER TABLE companies ADD COLUMN alert_usd INTEGER NOT NULL DEFAULT 1000000000;
+ALTER TABLE companies ADD COLUMN alerts_on INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE alert_log (id INTEGER PRIMARY KEY, company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE, project_id INTEGER, project_name TEXT, email TEXT NOT NULL, status TEXT NOT NULL, error TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
