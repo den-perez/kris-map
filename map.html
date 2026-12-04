@@ -477,6 +477,21 @@
   #admin .inbox li { padding: 10px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
   #admin .inbox .who { font-weight: 600; }
   #admin .inbox .when, #admin .inbox .co { color: #666; font-size: 12px; }
+  #admin .hist { border-top: 1px solid #ddd; }
+  #admin .log { list-style: none; padding: 0; margin: 4px 0 12px; }
+  #admin .log li { padding: 9px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; font-size: 14px; }
+  #admin .log .what { font-weight: 600; }
+  #admin .log .act { display: inline-block; padding: 0 7px; margin-right: 6px; border-radius: 9px; font-size: 12px; font-weight: 600; background: #E8EEF3; color: #37474F; }
+  #admin .log .act.delete { background: #FDE2E2; color: #9B1C1C; }
+  #admin .log .act.create, #admin .log .act.restore { background: #DDF3E4; color: #1B6B3A; }
+  #admin .log .when { color: #666; font-size: 12px; }
+  #admin .log .diff { margin: 3px 0 0; color: #444; font-size: 13px; }
+  #admin .log button, #admin .hist .more { margin-top: 4px; }
+  html.dark #admin .hist, html.dark #admin .log li { border-color: #333; }
+  html.dark #admin .log .act { background: #2B3640; color: #CFD8DC; }
+  html.dark #admin .log .act.delete { background: #4A2020; color: #FFB4B4; }
+  html.dark #admin .log .act.create, html.dark #admin .log .act.restore { background: #1E3D2A; color: #A8E6BD; }
+  html.dark #admin .log .when, html.dark #admin .log .diff { color: #A7B0B7; }
   #admin .inbox a { color: #0277BD; }
   html.dark #admin .inbox a { color: #5CC2F5; }
   #admin .inbox p { margin: 4px 0 0; white-space: pre-wrap; }
@@ -568,6 +583,12 @@ darkQuery.addEventListener('change', applyTheme);
       <h3>Messages from the contact form</h3>
       <p class="msg" aria-live="polite"></p>
       <ul class="inbox"></ul>
+    </section>
+    <section class="people hist">
+      <h3>History of changes to this map</h3>
+      <p class="msg" aria-live="polite"></p>
+      <ul class="log"></ul>
+      <button type="button" class="more" hidden>Show older changes</button>
     </section>
   </div>
 </dialog>
@@ -1163,11 +1184,66 @@ async function loadMessages() {
     newMsgs = 0; paintInbox();
   } catch (err) { m.textContent = err.message; m.classList.add('err'); }
 }
+// History: who added, changed, deleted or restored which project, newest first, 50 at a time. A deleted project
+// (when its latest change is the delete) has a Restore button.
+const histLabel = k => (typeof API_COLS === 'object' && API_COLS[k]) || k.replace(/_/g, ' ');
+const histVal = v => v === null || v === undefined || v === '' ? 'blank' : '"' + String(v).slice(0, 60) + (String(v).length > 60 ? '…' : '') + '"';
+function histRow(c, restorable) {
+  let diff = '', ch = null;
+  try { ch = c.changes ? JSON.parse(c.changes) : null; } catch (e) { /* shown without detail */ }
+  if (ch && c.action === 'update') {
+    const keys = Object.keys(ch);
+    diff = keys.slice(0, 4).map(k => `${esc(histLabel(k))}: ${esc(histVal(ch[k][0]))} → ${esc(histVal(ch[k][1]))}`).join('; ') + (keys.length > 4 ? ` (+${keys.length - 4} more)` : '');
+  } else if (ch && c.action === 'create') diff = Object.keys(ch).slice(0, 4).map(k => esc(histLabel(k)) + ': ' + esc(histVal(ch[k]))).join('; ');
+  const when = new Date(c.at.replace(' ', 'T') + 'Z').toLocaleString();
+  const verb = { create: 'Added', update: 'Changed', delete: 'Deleted', restore: 'Restored' }[c.action] || c.action;
+  return `<li><span class="act ${esc(c.action)}">${verb}</span><span class="what">${esc(c.name || 'Untitled')}</span> ` +
+    `<span class="when">· ${esc(c.who || 'automatic map position')} · ${esc(when)}</span>` +
+    (diff ? `<p class="diff">${diff}</p>` : '') +
+    (restorable ? `<br><button type="button" data-restore="${c.project_id}">Restore</button>` : '') + '</li>';
+}
+let histBefore = null, histSeen = new Set();
+async function loadHistory(more) {
+  const m = admin.querySelector('.hist .msg'), list = admin.querySelector('.log'), btn = admin.querySelector('.hist .more');
+  if (!more) { histBefore = null; histSeen = new Set(); list.innerHTML = ''; }
+  m.textContent = 'Loading history…'; m.classList.remove('err'); btn.hidden = true;
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    const res = await fetch(`${API}/changes?company=${COMPANY}&map=${sheet[0]}` + (histBefore ? '&before=' + histBefore : ''), { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const out = await res.json();
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
+    list.insertAdjacentHTML('beforeend', out.changes.map(c => {
+      const newest = !histSeen.has(c.project_id); // the first row met for a project is its latest change
+      histSeen.add(c.project_id);
+      return histRow(c, newest && c.action === 'delete' && c.deleted);
+    }).join(''));
+    if (out.changes.length) histBefore = out.changes[out.changes.length - 1].id;
+    m.textContent = list.children.length ? '' : 'No changes yet.';
+    btn.hidden = !out.more;
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); }
+}
+admin.querySelector('.hist .more').onclick = () => loadHistory(true);
+admin.querySelector('.log').onclick = async ev => {
+  const b = ev.target.closest('button[data-restore]');
+  if (!b) return;
+  const m = admin.querySelector('.hist .msg'); b.disabled = true; m.classList.remove('err'); m.textContent = 'Restoring…';
+  try {
+    const res = await fetch(`${API}/changes?company=${COMPANY}&map=${sheet[0]}`, { method: 'POST',
+      headers: { Authorization: 'Bearer ' + credential()[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ restore: Number(b.dataset.restore) }) });
+    const out = await res.json();
+    if (out.error) throw new Error(out.error === 'not found' ? 'That project is already back.' : `Couldn't restore (${out.error}).`);
+    try { localStorage.removeItem(SAVED); } catch (e) { /* none */ }
+    await loadHistory(false);
+    m.textContent = 'Restored. Reload the map to see it.';
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); b.disabled = false; }
+};
 function openAdmin() {
   $('admin-title').textContent = 'Admin · People';
   admin.showModal();
   adminDo('GET', null, 'Loading people…');
   loadMessages();
+  loadHistory(false);
 }
 admin.querySelector('.close').onclick = () => admin.close();
 addForm.onsubmit = async ev => {
