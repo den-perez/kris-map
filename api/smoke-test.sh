@@ -46,29 +46,30 @@ check "change log"        "$(npx wrangler d1 execute projects-map --local --pers
   "SELECT group_concat(action) AS a, max(changes) AS c FROM project_changes WHERE project_id = 2" 2>/dev/null)" \
   '"a": "create,update,delete"' # a refused save leaves no entry
 M="localhost:$PORT/members?company=texdirt&map=us"
+nols() { sed -E 's/,"last_seen":("[^"]*"|null)//g'; } # last_seen changes with the clock
 member() { printf '{"email":"%s","role":"%s"}' "$1" "$2"; }
 check "editor can't admin"  "$(curl -s -H "$ED" "$M")" 'not an admin'
-check "admin lists people"  "$(curl -s -H "$AD" "$M")" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
+check "admin lists people"  "$(curl -s -H "$AD" "$M" | nols)" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
 check "admin lists the maps" "$(curl -s -H "$AD" "$M")" '"maps":[{"key":"us","name":"US"},{"key":"texas","name":"Texas"}],"members"'
 check "admin opens every map" "$(curl -s -H "$AD" "localhost:$PORT/projects?company=texdirt&map=texas")" '"role":"admin"'
-check "add someone"         "$(curl -s -H "$AD" -X POST -d "$(member ' New@X.com ' viewer)" "$M")" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}'
+check "add someone"         "$(curl -s -H "$AD" -X POST -d "$(member ' New@X.com ' viewer)" "$M" | nols)" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}'
 check "newcomer can read"   "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" '"role":"viewer"'
-check "change role"         "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
+check "change role"         "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M" | nols)" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
 withmaps() { printf '{"email":"%s","role":"%s","maps":%s}' "$1" "$2" "$3"; }
 NEW="Authorization: Bearer $(pass new@x.com)"; UT="localhost:$PORT/projects?company=texdirt&map=texas"
-check "limit to one map"    "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["texas"]')" "$M")" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["texas"]}'
+check "limit to one map"    "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["texas"]')" "$M" | nols)" '{"email":"new@x.com","role":"viewer","alerts":true,"maps":["texas"]}'
 check "that map opens"      "$(curl -s -H "$NEW" "$UT")" '"role":"viewer","maps":[{"key":"texas","name":"Texas"}]'
 check "the other doesn't"   "$(curl -s -H "$NEW" "$U")" '"error":"not allowed","email":"new@x.com","maps":[{"key":"texas","name":"Texas"}]'
 check "needs a map"         "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '[]')" "$M")" 'bad maps'
 check "unknown map"         "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["mars"]')" "$M")" 'bad maps'
 check "other company's map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com viewer '["us","texas","x"]')" "$M")" 'bad maps'
-check "role change keeps maps" "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["texas"]}'
-check "admin gets every map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com admin '["texas"]')" "$M")" '{"email":"new@x.com","role":"admin","alerts":true,"maps":["us","texas"]}'
-check "demoted keeps both"  "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M")" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
+check "role change keeps maps" "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M" | nols)" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["texas"]}'
+check "admin gets every map" "$(curl -s -H "$AD" -X POST -d "$(withmaps new@x.com admin '["texas"]')" "$M" | nols)" '{"email":"new@x.com","role":"admin","alerts":true,"maps":["us","texas"]}'
+check "demoted keeps both"  "$(curl -s -H "$AD" -X POST -d "$(member new@x.com editor)" "$M" | nols)" '{"email":"new@x.com","role":"editor","alerts":true,"maps":["us","texas"]}'
 check "bad role"            "$(curl -s -H "$AD" -X POST -d "$(member new@x.com owner)" "$M")" 'bad role'
 check "bad email"           "$(curl -s -H "$AD" -X POST -d "$(member nope viewer)" "$M")" 'bad email'
 check "not yourself"        "$(curl -s -H "$AD" -X POST -d "$(member AD@x.com viewer)" "$M")" '"error":"yourself"'
-check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M")" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
+check "remove"              "$(curl -s -H "$AD" -X DELETE -d "$(member new@x.com '')" "$M" | nols)" '"members":[{"email":"ad@x.com","role":"admin","alerts":true,"maps":["us","texas"]},{"email":"ed@x.com","role":"editor","alerts":true,"maps":["us","texas"]},{"email":"vi@x.com","role":"viewer","alerts":true,"maps":["us","texas"]}]'
 check "removed is out"      "$(curl -s -H "Authorization: Bearer $(pass new@x.com)" "$U")" '"error":"not allowed","email":"new@x.com","maps":[]'
 check "removal clears maps" "$(npx wrangler d1 execute projects-map --local --persist-to "$T" --command "SELECT count(*) AS n FROM map_access a JOIN users u ON u.id = a.user_id WHERE u.email = 'new@x.com'" --json)" '"n": 0'
 H="localhost:$PORT/changes?company=texdirt&map=us"
@@ -130,6 +131,27 @@ check "GET changes nothing" "$(curl -s -H "$VI" "$U")" '"alerts":true'
 check "unsub POST"       "$(curl -s -X POST -d 'List-Unsubscribe=One-Click' "$UL")" 'Done'
 check "unsub turned off" "$(curl -s -H "$VI" "$U")" '"alerts":false'
 check "unsub bad token"  "$(curl -s -X POST "localhost:$PORT/unsubscribe?u=3&t=$UT")" 'valid.'
+# Alerts tab: amount, pause, log, test email
+A="localhost:$PORT/alerts?company=texdirt&map=us"
+count() { grep -c 'To: ad@x.com' "$T/log" || true; }
+check "alerts: editor refused" "$(curl -s -H "$ED" "$A")" 'not an admin'
+check "alerts: defaults"     "$(curl -s -H "$AD" "$A")" '"alert_usd":1000000000,"alerts_on":true,"can_send":true'
+check "alerts: log has sends" "$(curl -s -H "$AD" "$A")" '"project_name":"Giga <b>Plant</b>","email":"ad@x.com","status":"sent","error":null'
+check "alerts: amount too small" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":5}' "$A")" 'bad amount'
+check "alerts: amount not a number" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":"x"}' "$A")" 'bad amount'
+N0=$(count)
+check "alerts: raise amount" "$(curl -s -H "$AD" -X POST -d '{"alert_usd":5000000000}' "$A")" '"alert_usd":5000000000'
+curl -s -H "$ED" -X POST -d '{"name":"Mid","value_usd":3000000000}' "$U" >/dev/null; sleep 3
+check "below new amount: none" "$(count)" "$N0"
+curl -s -H "$ED" -X POST -d '{"name":"Huge","value_usd":6000000000}' "$U" >/dev/null; sleep 3
+check "above new amount: sent" "$(count)" "$((N0 + 1))"
+check "alerts: pause"        "$(curl -s -H "$AD" -X POST -d '{"alerts_on":false}' "$A")" '"alerts_on":false'
+curl -s -H "$ED" -X POST -d '{"name":"WhilePaused","value_usd":9000000000}' "$U" >/dev/null; sleep 3
+check "paused: none"         "$(count)" "$((N0 + 1))"
+check "alerts: resume"       "$(curl -s -H "$AD" -X POST -d '{"alerts_on":true,"alert_usd":1000000000}' "$A")" '"alerts_on":true'
+check "alerts: test email"   "$(curl -s -H "$AD" -X POST -d '{"test":true}' "$A")" '"project_name":"Sample Project (test)","email":"ad@x.com","status":"sent"'
+sleep 2; check "test email arrives"   "$(count)" "$((N0 + 2))"
+check "alerts: other company's log" "$(curl -s -H "Authorization: Bearer $(pass ad2@x.com)" "localhost:$PORT/alerts?company=other&map=us")" '"log":[]'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 C="localhost:$PORT/contact"
 check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'
@@ -141,4 +163,26 @@ MSG="localhost:$PORT/messages?company=texdirt&map=us"
 check "editor can't read messages" "$(curl -s -H "$ED" "$MSG")" 'not an admin'
 check "admin reads messages"       "$(curl -s -H "$AD" "$MSG")" '"name":"Pat"'
 check "other company's admin can't read messages" "$(curl -s -H "Authorization: Bearer $(pass ad2@x.com)" "localhost:$PORT/messages?company=other&map=us")" 'not an admin'
+# Messages: handled / reopen / delete
+check "message handled"      "$(curl -s -H "$AD" -X POST -d '{"id":1,"handled":true}' "$MSG")" '"name":"Pat"'
+check "handled has a time"   "$(curl -s -H "$AD" "$MSG")" '"handled_at":"20'
+check "message reopened"     "$(curl -s -H "$AD" -X POST -d '{"id":1,"handled":false}' "$MSG")" '"handled_at":null'
+check "editor can't handle"  "$(curl -s -H "$ED" -X POST -d '{"id":1,"handled":true}' "$MSG")" 'not an admin'
+check "handled: bad body"    "$(curl -s -H "$AD" -X POST -d '{"id":"x","handled":true}' "$MSG")" 'bad request'
+check "message deleted"      "$(curl -s -H "$AD" -X DELETE -d '{"id":1}' "$MSG")" '"messages":[]'
+# Positions: projects with no map position
+PO="localhost:$PORT/positions?company=texdirt&map=us"
+check "positions: editor refused" "$(curl -s -H "$ED" "$PO")" 'not an admin'
+check "positions: waiting"    "$(curl -s -H "$AD" "$PO")" '"name":"Giga <b>Plant</b>","address":"1 Main St","state":"waiting"'
+check "positions: no address" "$(curl -s -H "$AD" "$PO")" '"state":"no_address"'
+check "positions: not other map" "$(curl -s -H "$AD" "$PO" | grep -c 'Texas only')" '0'
+npx wrangler d1 execute projects-map --local --persist-to "$T" --command "UPDATE projects SET geocode_failed = address WHERE name LIKE 'Giga%'" >/dev/null
+check "positions: failed"     "$(curl -s -H "$AD" "$PO")" '"state":"failed"'
+check "positions: counts"     "$(curl -s -H "$AD" "$PO")" '"failed":1'
+check "retry one"             "$(curl -s -H "$AD" -X POST -d '{"retry":99999}' "$PO")" '"failed":1'
+check "retry all failed"      "$(curl -s -H "$AD" -X POST -d '{"retry":"failed"}' "$PO")" '"failed":0'
+check "retry: bad body"       "$(curl -s -H "$AD" -X POST -d '{"retry":"all"}' "$PO")" 'bad request'
+# Last seen
+check "last seen shown"       "$(curl -s -H "$AD" "$M")" '"last_seen":"20'
+check "never seen is null"    "$(curl -s -H "$AD" -X POST -d "$(member brandnew@x.com viewer)" "$M")" '"email":"brandnew@x.com","role":"viewer","alerts":true,"maps":["us","texas"],"last_seen":null'
 exit $fail
