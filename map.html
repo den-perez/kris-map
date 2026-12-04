@@ -458,7 +458,16 @@
   #admin .msg.err { color: #C62828; }
   #admin .users { list-style: none; padding: 0; margin: 4px 0 12px; }
   #admin .users li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  #admin .users li { flex-wrap: wrap; }
   #admin .users .em { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #admin .mapsel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 10px; font-size: 13px; }
+  #admin .users .mapsel { flex-basis: 100%; margin: 0; color: #666; }
+  #admin .mapsel .lead { color: #666; font-size: 12px; }
+  #admin .mapsel .boxes { display: contents; }
+  #admin .mapsel label { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: inherit; font-size: 13px; cursor: pointer; }
+  #admin .mapsel input:disabled + span { opacity: .7; }
+  html.dark #admin .mapsel, html.dark #admin .mapsel .lead { color: #A7B0B7; }
+  @media (pointer: coarse) { #admin .mapsel label { min-height: 44px; font-size: 15px; } #admin .mapsel input { width: 20px; height: 20px; } }
   #admin .users select { margin: 0; }
   #admin .close, #admin .users button { font: inherit; color: #0277BD; background: none; border: 0; padding: 0; cursor: pointer; }
   #admin .users button { color: #C62828; }
@@ -548,11 +557,12 @@ darkQuery.addEventListener('change', applyTheme);
       <form class="add">
         <label>Google email<input name="email" type="email" required autocomplete="off"></label>
         <label>Access<select name="role"><option value="viewer">Viewer: sees the projects</option><option value="editor">Editor: can also add, edit and delete</option><option value="admin">Admin: can also open this page</option></select></label>
+        <div class="mapsel" role="group" aria-label="Maps they can open"><span class="lead">Maps</span><span class="boxes"></span></div>
         <button class="save">Add</button>
       </form>
       <p class="msg" aria-live="polite"></p>
       <ul class="users"></ul>
-      <p class="hint">Access covers every map. People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
+      <p class="hint">Tick the maps each person can open (admins always open every map). People sign in with the Google account of that email. Nobody is emailed, so let them know.</p>
     </fieldset>
     <section class="people msgs">
       <h3>Messages from the contact form</h3>
@@ -601,13 +611,26 @@ const apiMoney = n => n == null ? '' : n >= 1e9 ? +(n / 1e9).toPrecision(12) + '
 // Map names come from the database's maps table, so renaming one there renames it here. Kept on this device so the
 // next visit starts with them; each load refreshes them. Maps the database has that aren't in SHEETS are left out.
 const apiNames = names => { for (const s of SHEETS) if (names[s[0]]) s[1] = names[s[0]]; };
-try { apiNames(JSON.parse(localStorage.getItem('mapNames')) || {}); } catch (e) { /* none saved yet */ }
+// The database lists only the maps this person can open (admins: all), so the switcher shows just those.
+let openable = null; // keys of the maps they can open, once known
+try {
+  const saved = JSON.parse(localStorage.getItem('mapNames')) || {};
+  apiNames(saved);
+  if (Object.keys(saved).length) openable = new Set(Object.keys(saved));
+} catch (e) { /* none saved yet */ }
+function drawSwitcher() {
+  const list = SHEETS.filter(s => !openable || openable.has(s[0]) || s === sheet);
+  $('sheet').innerHTML = list.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+  $('sheet').hidden = list.length < 2; // nothing to pick between
+}
 function apiMaps(maps) {
   const names = Object.fromEntries(maps.map(m => [m.key, m.name]));
   localStorage.setItem('mapNames', JSON.stringify(names));
-  if (SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
+  const before = openable ? [...openable].sort().join() : '', now = Object.keys(names).sort().join();
+  openable = new Set(Object.keys(names));
+  if (before === now && SHEETS.every(s => !names[s[0]] || names[s[0]] === s[1])) return;
   apiNames(names); // the switcher, title and phone button were drawn with the old names
-  $('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+  drawSwitcher();
   document.title = `${sheet[1]} Projects Map`;
 }
 // Demo (?demo=1): made-up projects around Texas so people can try the map without signing in. Same column names as the sheet.
@@ -939,6 +962,7 @@ const API_ERRORS = {
   'changed': "Someone else saved this project after you opened it, so your change wasn't saved. Reload the page to see theirs, then make yours again.",
   'name required': 'A project needs a name.',
   'bad email': 'Enter a whole email address, like name@gmail.com.',
+  'bad maps': 'Pick at least one map for them, or remove them.',
   'yourself': "You can't change or remove your own access (so there's always an admin). Another admin can.",
 };
 async function change(body, it) {
@@ -1013,6 +1037,20 @@ const status = $('status'), panel = $('panel'), tab = $('shut');
 // Admin page (admins; the API checks again on every request): who can open the maps, as viewer, editor or admin.
 const admin = $('admin'), people = admin.querySelector('.people'), addForm = admin.querySelector('.add');
 const ROLES = { viewer: 'Viewer', editor: 'Editor', admin: 'Admin' };
+let adminMaps = []; // the company's maps, from the last list
+// The Add form's map boxes: every map ticked to start; an Admin always gets every map, so the boxes lock.
+function drawAddMaps() {
+  const ticked = new Set([...addForm.querySelectorAll('input[name=maps]:checked')].map(c => c.value));
+  const first = !addForm.querySelector('input[name=maps]');
+  addForm.querySelector('.boxes').innerHTML = adminMaps.map(m => `<label><input type="checkbox" name="maps" value="${esc(m.key)}"` +
+    `${first || ticked.has(m.key) ? ' checked' : ''}><span>${esc(m.name)}</span></label>`).join('');
+  syncAddRole();
+}
+function syncAddRole() {
+  const isAdmin = addForm.elements.role.value === 'admin';
+  addForm.querySelectorAll('input[name=maps]').forEach(c => { c.disabled = isAdmin; if (isAdmin) c.checked = true; });
+}
+addForm.elements.role.onchange = syncAddRole;
 async function adminDo(method, body, msg) {
   const m = admin.querySelector('.msg');
   m.textContent = msg;
@@ -1028,10 +1066,15 @@ async function adminDo(method, body, msg) {
       out = await res.json();
     } catch (e) { throw new Error("Couldn't reach the database. Check your connection and try again."); }
     if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't save (${out.error}).`);
+    adminMaps = out.maps || [];
+    drawAddMaps();
     admin.querySelector('.users').innerHTML = out.members.map(u => `<li><span class="em">${esc(u.email)}${u.email === out.me ? ' (you)' : ''}</span>` +
       `<select data-em="${esc(u.email)}" aria-label="Access for ${esc(u.email)}"${u.email === out.me ? ' disabled' : ''}>` +
       Object.entries(ROLES).map(([r, label]) => `<option value="${r}"${r === u.role ? ' selected' : ''}>${label}</option>`).join('') + '</select>' +
-      (u.email === out.me ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) + '</li>').join('');
+      (u.email === out.me ? '' : `<button type="button" data-rm="${esc(u.email)}">Remove</button>`) +
+      `<div class="mapsel" role="group" aria-label="Maps ${esc(u.email)} can open"><span class="lead">Maps</span>` +
+      adminMaps.map(m => `<label><input type="checkbox" data-em="${esc(u.email)}" data-map="${esc(m.key)}"${u.maps?.includes(m.key) ? ' checked' : ''}` +
+        `${u.role === 'admin' || u.email === out.me ? ' disabled' : ''}><span>${esc(m.name)}</span></label>`).join('') + '</div></li>').join('');
     m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
     return true;
   } catch (err) {
@@ -1092,11 +1135,21 @@ admin.querySelector('.close').onclick = () => admin.close();
 addForm.onsubmit = async ev => {
   ev.preventDefault();
   const email = addForm.elements.email.value.trim();
-  if (await adminDo('POST', { email, role: addForm.elements.role.value }, `Adding ${email}…`)) addForm.reset();
+  const maps = [...addForm.querySelectorAll('input[name=maps]:checked')].map(c => c.value);
+  if (!maps.length) { const m = admin.querySelector('.msg'); m.textContent = API_ERRORS['bad maps']; m.classList.add('err'); return; }
+  if (await adminDo('POST', { email, role: addForm.elements.role.value, maps }, `Adding ${email}…`)) { addForm.elements.email.value = ''; addForm.elements.role.value = 'viewer'; drawAddMaps(); }
 };
 admin.querySelector('.users').onchange = async ev => {
-  const sel = ev.target, email = sel.dataset.em;
-  if (email && !await adminDo('POST', { email, role: sel.value }, 'Saving…')) adminDo('GET', null, 'Loading people…');
+  const el = ev.target, email = el.dataset.em, li = el.closest('li');
+  if (!email) return;
+  const role = li.querySelector('select').value;
+  const maps = [...li.querySelectorAll('input[data-map]:checked')].map(c => c.dataset.map);
+  if (!maps.length && role !== 'admin') { // would leave them with no map: put the box back
+    el.checked = true;
+    const m = admin.querySelector('.msg'); m.textContent = API_ERRORS['bad maps']; m.classList.add('err');
+    return;
+  }
+  if (!await adminDo('POST', { email, role, maps }, 'Saving…')) adminDo('GET', null, 'Loading people…');
 };
 admin.querySelector('.users').onclick = ev => {
   const email = ev.target.dataset?.rm;
@@ -1105,7 +1158,7 @@ admin.querySelector('.users').onclick = ev => {
 document.title = `${sheet[1]} Projects Map`;
 
 // Sheet switcher: reloads the page with ?sheet=<key>, so each view has its own shareable link.
-$('sheet').innerHTML = SHEETS.map(s => `<option value="${s[0]}"${s === sheet ? ' selected' : ''}>${esc(s[1])}</option>`).join('');
+drawSwitcher();
 // Starts clean: tier numbers and filter values from one sheet don't carry over to another.
 $('sheet').onchange = e => { location.search = new URLSearchParams({ sheet: e.target.value }); };
 
@@ -1592,6 +1645,12 @@ async function getData(message, first) {
   if (!req) req = apiGet(credential() || ['token', await signIn(message)]);
   const res = await req;
   const data = await res.json().catch(() => { throw new Error(res.status); }); // errors come back as JSON too
+  if (data?.error === 'not allowed' && data.maps?.length) {
+    // Signed in fine, just not on this map (access is per map): drop its saved copy and open one they can use.
+    localStorage.removeItem(SAVED);
+    location.replace(location.pathname + '?' + new URLSearchParams({ sheet: data.maps[0].key }));
+    return new Promise(() => {});
+  }
   if (data?.error) {
     localStorage.removeItem(TOKEN);
     forgetSaved();

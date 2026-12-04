@@ -8,6 +8,8 @@ A live map of construction projects. Each time the page opens it asks the sheet'
 
 **Publishing a change to the projects API** (`api.texdirt.com`) is still by hand, from `api/`: `npx wrangler deploy --env test` for the test copy (`test-api.texdirt.com`) first, then `npx wrangler deploy` for the live one. See `api/wrangler.toml`.
 
+**Who can open which map:** an admin always opens every map. Viewers and editors open only the maps ticked for them in the Admin page (the `map_access` table); each person needs at least one. Someone ticked for one map who opens another is sent to the one they have. When this was added, run the `INSERT INTO map_access …` backfill at the bottom of `api/schema.sql` once on each database, so existing people keep both maps.
+
 ## Using the map
 
 The panel on the left (the **List** button on phones) has:
