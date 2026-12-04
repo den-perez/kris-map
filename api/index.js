@@ -26,16 +26,17 @@ export default {
   async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url), p = url.searchParams;
+    if (url.pathname === '/unsubscribe') return unsubscribe(req, env, url); // the link in an alert email: no sign-in, a signed link instead
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members', 'messages', 'changes'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages', 'changes', 'settings'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
     const pass = cred.split('.').length === 2 ? await readPass(cred, env) : null;
     const email = pass ? pass.e : await verifiedEmail(cred);
     if (!email) return reply({ error: 'signin' }, 401);
-    const me = await env.DB.prepare(`SELECT u.id AS user_id, m.role, mp.id AS map_id, c.id AS company_id, c.slug
+    const me = await env.DB.prepare(`SELECT u.id AS user_id, u.email_alerts, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
       JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?
       AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id))`)
@@ -51,6 +52,7 @@ export default {
     if (route === 'members') return members(req, env, me, email);
     if (route === 'messages') return messages(req, env, me);
     if (route === 'changes') return changes(req, env, me, p);
+    if (route === 'settings') return settings(req, env, me);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -72,7 +74,7 @@ export default {
         list = new Response(json, { headers: { 'Cache-Control': 'max-age=86400' } });
         ctx.waitUntil(caches.default.put(key, list.clone()));
       }
-      const out = { role: me.role, maps };
+      const out = { role: me.role, maps, alerts: !!me.email_alerts };
       // New pass after a Google sign-in, then renewed daily, same as the sheet's web app.
       if (!pass || pass.x * 1000 - Date.now() < (PASS_DAYS - 1) * 86400000) out.pass = await makePass(email, env);
       return reply(new Blob([JSON.stringify(out).slice(0, -1) + ',"projects":', await list.blob(), '}']));
@@ -100,6 +102,7 @@ export default {
           .bind(me.company_id, me.map_id, me.user_id, ...Object.values(fields)),
         log('last_insert_rowid()', [], 'create', fields),
       ]);
+      ctx.waitUntil(alertBig(env, me, p.get('map'), ins.results[0]));
       return reply({ project: ins.results[0] }, 201);
     }
 
@@ -132,6 +135,7 @@ export default {
           .bind(...names.map(k => diff[k][1]), me.user_id, id, body.updated_at),
         log('?', [id], 'update', diff),
       ]);
+      if (upd.results.length && diff.value_usd && !(old.value_usd >= BIG_USD)) ctx.waitUntil(alertBig(env, me, p.get('map'), upd.results[0]));
       return upd.results.length ? reply({ project: upd.results[0] }) : changed();
     }
     return reply({ error: 'bad request' }, 405);
@@ -267,6 +271,72 @@ async function members(req, env, me, myEmail) {
   const out = results.map(u => ({ email: u.email, role: u.role,
     maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)) }));
   return reply({ me: myEmail, maps: allMaps, members: out });
+}
+
+// A project of $1 billion or more, new or edited up to it, emails everyone who can open its map (admins and the people
+// ticked for it) who hasn't turned alerts off. Once per project: alerted_at is set by whichever save gets there first,
+// so a value that goes down and up again doesn't repeat it. Sent with Cloudflare Email Service (the EMAIL binding),
+// from ALERT_FROM's address, which needs texdirt.com set up under Email Sending. With no binding (the test copy) nothing is sent.
+// Each email carries a signed unsubscribe link; the gear menu on the map turns alerts back on.
+const BIG_USD = 1e9;
+const ALERT_FROM = { email: 'alerts@texdirt.com', name: 'TexDirt Projects Map' };
+const SITE = 'https://texdirt.com';
+const h = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+async function unsubLink(env, userId, origin) { return `${origin}/unsubscribe?u=${userId}&t=${await sign('unsub:' + userId, env)}`; }
+async function alertBig(env, me, mapKey, pr, origin = 'https://api.texdirt.com') {
+  try {
+    if (!env.EMAIL || !(pr.value_usd >= BIG_USD)) return;
+    const claim = await env.DB.prepare(`UPDATE projects SET alerted_at = ${NOW} WHERE id = ? AND alerted_at IS NULL`).bind(pr.id).run();
+    if (!claim.meta.changes) return;
+    const { results: people } = await env.DB.prepare(`SELECT u.id, u.email FROM users u JOIN memberships m ON m.user_id = u.id
+      WHERE m.company_id = ? AND u.email_alerts = 1 AND (m.role = 'admin' OR EXISTS
+        (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = ?)) LIMIT 40`).bind(me.company_id, me.map_id).all();
+    const value = '$' + (pr.value_usd / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' billion';
+    const facts = [['Value', value], ['Address', pr.address], ['Category', pr.category], ['Tier', pr.tier], ['Status', pr.status],
+      ['General contractor', pr.general_contractor], ['Zone', pr.zone]].filter(f => f[1]);
+    const open = `${SITE}/map?sheet=${encodeURIComponent(mapKey)}`;
+    const sent = await Promise.allSettled(people.map(async u => {
+      const stop = await unsubLink(env, u.id, origin);
+      return env.EMAIL.send({
+        from: ALERT_FROM, to: u.email, subject: `New ${value} project: ${pr.name}`,
+        text: `A project of ${value} was added to the map.\n\n${pr.name}\n${facts.map(f => `${f[0]}: ${f[1]}`).join('\n')}\n\nOpen the map: ${open}\n\nTo stop these emails: ${stop}\n`,
+        html: `<p>A project of <b>${h(value)}</b> was added to the map.</p><h2 style="margin:0 0 8px">${h(pr.name)}</h2>` +
+          `<table cellpadding="3" style="border-collapse:collapse">${facts.map(f => `<tr><td style="color:#666">${h(f[0])}</td><td>${h(f[1])}</td></tr>`).join('')}</table>` +
+          `<p><a href="${h(open)}">Open the map</a></p><p style="color:#888;font-size:12px">You get this because you can open this map. <a href="${h(stop)}">Stop these emails</a>.</p>`,
+        headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      });
+    }));
+    if (people.length && sent.every(r => r.status === 'rejected')) { // nothing went out: let the next save try again
+      console.error('alert email failed', sent[0].reason);
+      await env.DB.prepare('UPDATE projects SET alerted_at = NULL WHERE id = ?').bind(pr.id).run();
+    }
+  } catch (e) { console.error('alertBig', e); }
+}
+
+// A person's own settings. POST /settings {alerts: true|false} → {alerts}
+async function settings(req, env, me) {
+  if (req.method !== 'POST') return reply({ error: 'bad request' }, 405);
+  let body; try { body = JSON.parse(await req.text()); } catch (e) { body = null; }
+  if (!body || typeof body.alerts !== 'boolean') return reply({ error: 'bad request' }, 400);
+  await env.DB.prepare('UPDATE users SET email_alerts = ? WHERE id = ?').bind(body.alerts ? 1 : 0, me.user_id).run();
+  return reply({ alerts: body.alerts });
+}
+
+// The link in an alert email. GET shows a button (so a mail scanner opening the link can't switch it off); the
+// button, or a mail app's one-tap unsubscribe, POSTs here and turns that person's alerts off.
+async function unsubscribe(req, env, url) {
+  const id = url.searchParams.get('u') || '', t = url.searchParams.get('t') || '';
+  const page = (msg, button) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TexDirt alerts</title>` +
+    `<body style="font:16px system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 16px;text-align:center"><p>${h(msg)}</p>${button ? '<form method="post"><button style="font:inherit;padding:8px 18px">Turn off these emails</button></form>' : ''}` +
+    `<p style="color:#666;font-size:14px">You can turn them back on any time from the gear menu on the map.</p></body>`,
+    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (!/^\d{1,15}$/.test(id) || !env.PASS_SECRET || !same(unpad(t), unpad(await sign('unsub:' + id, env)))) return page('That link isn\'t valid.', false);
+  if (req.method === 'POST') {
+    await env.DB.prepare('UPDATE users SET email_alerts = 0 WHERE id = ?').bind(Number(id)).run();
+    return page('Done: you won\'t get these emails any more.', false);
+  }
+  if (req.method !== 'GET') return page('That link isn\'t valid.', false);
+  return page('Stop emails about new $1 billion projects?', true);
 }
 
 // The change history of this map's projects, newest first, for admins (the Admin page's History).

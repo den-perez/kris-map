@@ -690,7 +690,15 @@ const demoReply = () => ({ updated: 0, canEdit: false, canAdmin: false, rows: DE
     .forEach((k, j) => { o[k] = r[j]; });
   return o;
 }) });
-const apiReply = d => (d.maps && apiMaps(d.maps), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
+// Email alerts for new $1B+ projects: this person's on/off, kept in the database (null until the API says, and in the demo).
+let emailAlerts = null;
+function paintAlerts() {
+  const row = $('alertslink'); if (!row) return;
+  row.hidden = emailAlerts === null;
+  $('alertsbtn').textContent = 'Email alerts: ' + (emailAlerts ? 'On' : 'Off');
+  $('alertsbtn').title = 'Email me when a project of $1 billion or more is added to a map I can open';
+}
+const apiReply = d => (d.maps && apiMaps(d.maps), typeof d.alerts === 'boolean' && (emailAlerts = d.alerts, paintAlerts()), { updated: Date.now(), canEdit: d.role !== 'viewer', canAdmin: d.role === 'admin', rows: d.projects.map(p => {
   const r = { id: p.id, updated_at: p.updated_at }; // the version edits and deletes send back
   for (const k in API_COLS) r[API_COLS[k]] = k === 'value_usd' ? apiMoney(p[k]) : p[k] ?? '';
   return r;
@@ -1759,7 +1767,7 @@ async function signIn(message) {
 function buildAccount(email) {
   const add = $('addrow'); // kept across a fresh sign-in line, so its click handler stays
   $('acct').innerHTML = `<div class="acts3"><button type="button" id="homebtn">TexDirt home</button><div id="adminlink" hidden><button type="button" id="adminbtn">Admin</button></div><span id="addslot"></span>` +
-    `<button type="button" id="theme"></button><button type="button" id="signout">${email ? 'Sign out' : 'Exit demo'}</button></div><p class="who2"><span id="age"></span>${email ? `Signed in as ${esc(email)}` : 'Demo: made-up sample projects.'}</p>`;
+    `<div id="alertslink" hidden><button type="button" id="alertsbtn"></button></div><button type="button" id="theme"></button><button type="button" id="signout">${email ? 'Sign out' : 'Exit demo'}</button></div><p class="who2"><span id="age"></span>${email ? `Signed in as ${esc(email)}` : 'Demo: made-up sample projects.'}</p>`;
   $('addslot').replaceWith(add);
   $('who').textContent = 'Confidential: internal use only.';
   $('who').hidden = false;
@@ -1774,6 +1782,17 @@ function buildAccount(email) {
     applyTheme(); showTheme();
   };
   showTheme();
+  $('alertsbtn').onclick = async () => {
+    const next = !emailAlerts;
+    emailAlerts = next; paintAlerts();
+    try {
+      const res = await fetch(`${API}/settings?company=${COMPANY}&map=${sheet[0]}`, { method: 'POST',
+        headers: { Authorization: 'Bearer ' + credential()[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ alerts: next }) });
+      const out = await res.json();
+      if (out.error) throw new Error(out.error);
+    } catch (e) { emailAlerts = !next; paintAlerts(); } // didn't save: show what's really set
+  };
+  paintAlerts();
   $('homebtn').onclick = () => { location.href = '/'; };
   $('adminbtn').onclick = openAdmin;
   $('signout').onclick = () => {
