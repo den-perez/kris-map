@@ -29,14 +29,14 @@ export default {
     if (url.pathname === '/unsubscribe') return unsubscribe(req, env, url); // the link in an alert email: no sign-in, a signed link instead
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members', 'messages', 'changes', 'settings', 'alerts'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages', 'changes', 'settings', 'alerts', 'positions'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
     const pass = cred.split('.').length === 2 ? await readPass(cred, env) : null;
     const email = pass ? pass.e : await verifiedEmail(cred);
     if (!email) return reply({ error: 'signin' }, 401);
-    const me = await env.DB.prepare(`SELECT u.id AS user_id, u.email_alerts, m.role, mp.id AS map_id, c.id AS company_id, c.slug
+    const me = await env.DB.prepare(`SELECT u.id AS user_id, u.email_alerts, u.last_seen, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
       JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?
       AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id))`)
@@ -49,11 +49,16 @@ export default {
         .bind(email, p.get('company')).all();
       return reply({ error: 'not allowed', email, maps }, 403);
     }
+    // When they were last here (members list, Manage Access): written at most once an hour, so it costs next to nothing.
+    if (!me.last_seen || Date.parse(me.last_seen.replace(' ', 'T') + 'Z') < Date.now() - 3600e3) {
+      ctx.waitUntil(env.DB.prepare("UPDATE users SET last_seen = datetime('now') WHERE id = ?").bind(me.user_id).run());
+    }
     if (route === 'members') return members(req, env, me, email);
     if (route === 'messages') return messages(req, env, me);
     if (route === 'changes') return changes(req, env, me, p);
     if (route === 'settings') return settings(req, env, me);
     if (route === 'alerts') return alertSettings(req, env, me, email);
+    if (route === 'positions') return positions(req, env, me);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -271,11 +276,11 @@ async function members(req, env, me, myEmail) {
       ]);
     } else return reply({ error: 'bad request' }, 405);
   }
-  const { results } = await env.DB.prepare(`SELECT u.email, u.email_alerts, m.role, (SELECT group_concat(mp.key) FROM map_access a JOIN maps mp ON mp.id = a.map_id
+  const { results } = await env.DB.prepare(`SELECT u.email, u.email_alerts, u.last_seen, m.role, (SELECT group_concat(mp.key) FROM map_access a JOIN maps mp ON mp.id = a.map_id
       WHERE a.user_id = u.id AND mp.company_id = m.company_id) AS maps
     FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.company_id = ? ORDER BY u.email`).bind(me.company_id).all();
   const out = results.map(u => ({ email: u.email, role: u.role, alerts: !!u.email_alerts,
-    maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)) }));
+    maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)), last_seen: u.last_seen }));
   return reply({ me: myEmail, maps: allMaps, members: out });
 }
 
@@ -421,9 +426,38 @@ async function changes(req, env, me, p) {
 //   GET /messages → {messages:[{id, name, email, company, message, created_at}]}
 async function messages(req, env, me) {
   if (me.role !== 'admin' || me.slug !== OWNER) return reply({ error: 'not an admin' }, 403);
-  if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
-  const { results } = await env.DB.prepare('SELECT id, name, email, company, message, created_at FROM contact_requests ORDER BY id DESC LIMIT 100').all();
+  if (req.method !== 'GET') {
+    let b; try { b = JSON.parse(await req.text()); } catch (e) { b = null; }
+    if (!b || !Number.isSafeInteger(b.id) || b.id < 1) return reply({ error: 'bad request' }, 400);
+    if (req.method === 'DELETE') await env.DB.prepare('DELETE FROM contact_requests WHERE id = ?').bind(b.id).run();
+    else if (req.method === 'POST' && typeof b.handled === 'boolean') {
+      await env.DB.prepare(`UPDATE contact_requests SET handled_at = ${b.handled ? "datetime('now')" : 'NULL'} WHERE id = ?`).bind(b.id).run();
+    } else return reply({ error: 'bad request' }, 400);
+  }
+  const { results } = await env.DB.prepare('SELECT id, name, email, company, message, created_at, handled_at FROM contact_requests ORDER BY id DESC LIMIT 100').all();
   return reply({ messages: results });
+}
+
+// Projects on this map that have no map position yet, for admins (the Admin page's Positions tab).
+//   GET  /positions → {waiting, failed, no_address, projects:[{id, name, address, state}]}  state: waiting | failed | no_address (first 200)
+//   POST /positions {retry: project_id | 'failed'} → clears "couldn't place" so the next run of the placing tries again; same reply
+// Placing itself is placeProjects, run every minute; a project it couldn't place keeps its address in geocode_failed.
+async function positions(req, env, me) {
+  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  if (req.method === 'POST') {
+    let b; try { b = JSON.parse(await req.text()); } catch (e) { b = null; }
+    const one = Number.isSafeInteger(b?.retry) && b.retry > 0;
+    if (!b || (!one && b.retry !== 'failed')) return reply({ error: 'bad request' }, 400);
+    await env.DB.prepare(`UPDATE projects SET geocode_failed = NULL WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL
+      AND (lat IS NULL OR lng IS NULL) AND geocode_failed IS NOT NULL ${one ? 'AND id = ?' : ''}`)
+      .bind(...[me.company_id, me.map_id].concat(one ? [b.retry] : [])).run();
+  } else if (req.method !== 'GET') return reply({ error: 'bad request' }, 405);
+  const { results } = await env.DB.prepare(`SELECT id, name, address, CASE WHEN trim(coalesce(address, '')) = '' THEN 'no_address'
+      WHEN geocode_failed IS NOT NULL AND geocode_failed = address THEN 'failed' ELSE 'waiting' END AS state
+    FROM projects WHERE company_id = ? AND map_id = ? AND deleted_at IS NULL AND (lat IS NULL OR lng IS NULL)
+    ORDER BY state DESC, id LIMIT 1000`).bind(me.company_id, me.map_id).all();
+  const n = st => results.filter(r => r.state === st).length;
+  return reply({ waiting: n('waiting'), failed: n('failed'), no_address: n('no_address'), projects: results.slice(0, 200) });
 }
 
 // Keeps only known fields, checked: text ≤ 2000 chars (blank → null), value_usd a whole number, lat/lng on the globe.

@@ -493,6 +493,16 @@
   #admin .log .when { color: #666; font-size: 12px; }
   #admin .log .diff { margin: 3px 0 0; color: #444; font-size: 13px; }
   #admin .log button, #admin .hist .more { margin-top: 4px; }
+  #admin label.chk.showh { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #666; cursor: pointer; }
+  #admin .inbox li.done { opacity: .65; }
+  #admin .inbox .macts { display: flex; gap: 14px; margin-top: 6px; }
+  #admin .inbox .macts button, #admin .retryall, #admin .plist button { font: inherit; font-size: 13px; color: #0277BD; background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; }
+  #admin .inbox .macts .del { color: #C62828; }
+  #admin .plist .st { color: #666; font-size: 12px; }
+  html.dark #admin label.chk.showh, html.dark #admin .plist .st { color: #A7B0B7; }
+  html.dark #admin .inbox .macts button, html.dark #admin .retryall, html.dark #admin .plist button { color: #5CC2F5; }
+  html.dark #admin .inbox .macts .del { color: #FF8A80; }
+  @media (pointer: coarse) { #admin .inbox .macts button, #admin .retryall, #admin .plist button { min-height: 44px; font-size: 15px; } }
   #admin .alertform label { display: block; margin-bottom: 8px; color: #666; font-size: 12px; }
   #admin .alertform label.chk { display: flex; align-items: center; gap: 8px; color: inherit; font-size: 14px; cursor: pointer; }
   #admin .alertform input[type=number] { display: block; box-sizing: border-box; width: 100%; max-width: 220px; margin-top: 2px; font: inherit; font-size: 14px; color: #222; padding: 6px; border: 1px solid #ccc; border-radius: 6px; }
@@ -590,6 +600,7 @@ darkQuery.addEventListener('change', applyTheme);
     <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-selected="false">Messages</button>
     <button type="button" role="tab" id="tab-history" data-tab="history" aria-selected="false">History</button>
     <button type="button" role="tab" id="tab-alerts" data-tab="alerts" aria-selected="false">Alerts</button>
+    <button type="button" role="tab" id="tab-positions" data-tab="positions" aria-selected="false">Positions</button>
   </div>
   <div class="abody">
     <fieldset class="people" data-pane="access" role="tabpanel" aria-labelledby="tab-access">
@@ -606,8 +617,16 @@ darkQuery.addEventListener('change', applyTheme);
     </fieldset>
     <section class="people msgs" data-pane="messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
       <h3>Messages from the contact form</h3>
+      <label class="chk showh"><input type="checkbox" id="showhandled"><span>Show handled messages</span></label>
       <p class="msg" aria-live="polite"></p>
       <ul class="inbox"></ul>
+    </section>
+    <section class="people poss" data-pane="positions" role="tabpanel" aria-labelledby="tab-positions" hidden>
+      <h3>Projects without a map position</h3>
+      <p class="hint">A project needs an address to get a position; the map looks them up automatically, about 40 a minute. One it couldn't find stays here as "Couldn't place": fix its address (open the project and Edit), or try again.</p>
+      <p class="msg" aria-live="polite"></p>
+      <button type="button" class="retryall" hidden>Try the ones it couldn't place again</button>
+      <ul class="log plist"></ul>
     </section>
     <section class="people alerts" data-pane="alerts" role="tabpanel" aria-labelledby="tab-alerts" hidden>
       <h3>Emails about big new projects</h3>
@@ -1181,7 +1200,8 @@ async function adminDo(method, body, msg) {
       adminMaps.map(m => `<label><input type="checkbox" data-em="${esc(u.email)}" data-map="${esc(m.key)}"${u.maps?.includes(m.key) ? ' checked' : ''}` +
         `${u.role === 'admin' || u.email === out.me ? ' disabled' : ''}><span>${esc(m.name)}</span></label>`).join('') + '</div>' +
       `<div class="mapsel" role="group" aria-label="Emails for ${esc(u.email)}"><span class="lead">Emails</span>` +
-      `<label><input type="checkbox" data-em="${esc(u.email)}" data-alerts${u.alerts ? ' checked' : ''}><span>Big-project emails</span></label></div></li>`).join('');
+      `<label><input type="checkbox" data-em="${esc(u.email)}" data-alerts${u.alerts ? ' checked' : ''}><span>Big-project emails</span></label></div>` +
+      `<div class="mapsel"><span class="lead">Last seen</span><span>${u.last_seen ? esc(new Date(u.last_seen.replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) : 'Not yet'}</span></div></li>`).join('');
     m.textContent = `${out.members.length} ${out.members.length === 1 ? 'person' : 'people'} can open the maps.`;
     return true;
   } catch (err) {
@@ -1218,22 +1238,64 @@ async function checkInbox() {
     paintInbox();
   } catch (e) { /* no badge is fine */ }
 }
-async function loadMessages() {
-  const m = admin.querySelector('.msgs .msg'), list = admin.querySelector('.inbox');
-  m.textContent = 'Loading messages…'; m.classList.remove('err'); list.innerHTML = '';
+// Messages: newest first; handled ones are hidden unless "Show handled messages" is ticked. Each has Mark handled / Reopen and Delete.
+let allMsgs = [];
+function drawMessages() {
+  const show = document.getElementById('showhandled').checked, m = admin.querySelector('.msgs .msg');
+  const rows = allMsgs.filter(x => show || !x.handled_at);
+  admin.querySelector('.inbox').innerHTML = rows.map(x => `<li class="${x.handled_at ? 'done' : ''}"><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
+    (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span>` +
+    `<p>${esc(x.message)}</p><div class="macts"><button type="button" data-mh="${x.id}" data-to="${x.handled_at ? 0 : 1}">${x.handled_at ? 'Reopen' : 'Mark handled'}</button>` +
+    `<button type="button" class="del" data-md="${x.id}">Delete</button></div></li>`).join('');
+  const hidden = allMsgs.length - rows.length;
+  m.classList.remove('err');
+  m.textContent = !allMsgs.length ? 'No messages yet.' : !rows.length ? 'All messages are handled.' : hidden ? `${hidden} handled ${hidden === 1 ? 'message is' : 'messages are'} hidden.` : '';
+}
+async function loadMessages(method, body) {
+  const m = admin.querySelector('.msgs .msg');
+  if (!method) { m.textContent = 'Loading messages…'; m.classList.remove('err'); admin.querySelector('.inbox').innerHTML = ''; }
   try {
     const cred = credential();
     if (!cred) throw new Error(API_ERRORS.signin);
-    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { headers: { Authorization: 'Bearer ' + cred[1] } });
+    const res = await fetch(`${API}/messages?company=${COMPANY}&map=${sheet[0]}`, { method: method || 'GET', body: body && JSON.stringify(body),
+      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' } });
     const out = await res.json();
     if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
-    list.innerHTML = out.messages.map(x => `<li><span class="who">${esc(x.name)}</span> <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` +
-      (x.company ? ` <span class="co">· ${esc(x.company)}</span>` : '') + ` <span class="when">· ${esc(new Date(x.created_at.replace(' ', 'T') + 'Z').toLocaleString())}</span><p>${esc(x.message)}</p></li>`).join('');
-    m.textContent = out.messages.length ? '' : 'No messages yet.';
+    allMsgs = out.messages;
+    drawMessages();
     if (out.messages.length) { try { localStorage.setItem(SEEN, out.messages[0].id); } catch (e) {} }
     newMsgs = 0; paintInbox();
   } catch (err) { m.textContent = err.message; m.classList.add('err'); }
 }
+document.getElementById('showhandled').onchange = drawMessages;
+admin.querySelector('.inbox').onclick = ev => {
+  const h = ev.target.closest('[data-mh]'), d = ev.target.closest('[data-md]');
+  if (h) loadMessages('POST', { id: Number(h.dataset.mh), handled: h.dataset.to === '1' });
+  else if (d && confirm('Delete this message for good?')) loadMessages('DELETE', { id: Number(d.dataset.md) });
+};
+
+// Positions: projects with no map position yet, and why. "Try again" clears the "couldn't place" mark so the next run looks again.
+async function loadPositions(body) {
+  const m = admin.querySelector('.poss .msg'), list = admin.querySelector('.plist'), all = admin.querySelector('.retryall');
+  m.textContent = body ? 'Saving…' : 'Loading…'; m.classList.remove('err');
+  try {
+    const cred = credential();
+    if (!cred) throw new Error(API_ERRORS.signin);
+    const res = await fetch(`${API}/positions?company=${COMPANY}&map=${sheet[0]}`, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+      headers: { Authorization: 'Bearer ' + cred[1], 'Content-Type': 'application/json' } });
+    const out = await res.json();
+    if (out.error) throw new Error(API_ERRORS[out.error] || `Couldn't load (${out.error}).`);
+    const STATE = { waiting: 'Waiting to be looked up', failed: "Couldn't place", no_address: 'No address' };
+    list.innerHTML = out.projects.map(x => `<li><span class="act ${x.state === 'waiting' ? '' : 'delete'}">${STATE[x.state]}</span><span class="what">${esc(x.name)}</span>` +
+      (x.address ? `<p class="diff">${esc(x.address)}</p>` : '') +
+      (x.state === 'failed' ? `<button type="button" data-retry="${x.id}">Try again</button>` : '') + '</li>').join('');
+    all.hidden = !out.failed;
+    const total = out.waiting + out.failed + out.no_address;
+    m.textContent = total ? `${out.waiting} waiting, ${out.failed} couldn't be placed, ${out.no_address} without an address.` + (total > 200 ? ' Showing the first 200.' : '') : 'Every project on this map has a position.';
+  } catch (err) { m.textContent = err.message; m.classList.add('err'); }
+}
+admin.querySelector('.retryall').onclick = () => loadPositions({ retry: 'failed' });
+admin.querySelector('.plist').onclick = ev => { const b = ev.target.closest('[data-retry]'); if (b) loadPositions({ retry: Number(b.dataset.retry) }); };
 // History: who added, changed, deleted or restored which project, newest first, 50 at a time. A deleted project
 // (when its latest change is the delete) has a Restore button.
 const histLabel = k => (typeof API_COLS === 'object' && API_COLS[k]) || k.replace(/_/g, ' ');
@@ -1254,7 +1316,7 @@ function histRow(c, restorable) {
 }
 let histBefore = null, histSeen = new Set();
 async function loadHistory(more) {
-  const m = admin.querySelector('.hist .msg'), list = admin.querySelector('.log'), btn = admin.querySelector('.hist .more');
+  const m = admin.querySelector('.hist .msg'), list = admin.querySelector('.hist .log'), btn = admin.querySelector('.hist .more');
   if (!more) { histBefore = null; histSeen = new Set(); list.innerHTML = ''; }
   m.textContent = 'Loading history…'; m.classList.remove('err'); btn.hidden = true;
   try {
@@ -1274,7 +1336,7 @@ async function loadHistory(more) {
   } catch (err) { m.textContent = err.message; m.classList.add('err'); }
 }
 admin.querySelector('.hist .more').onclick = () => loadHistory(true);
-admin.querySelector('.log').onclick = async ev => {
+admin.querySelector('.hist .log').onclick = async ev => {
   const b = ev.target.closest('button[data-restore]');
   if (!b) return;
   const m = admin.querySelector('.hist .msg'); b.disabled = true; m.classList.remove('err'); m.textContent = 'Restoring…';
@@ -1322,7 +1384,7 @@ alertForm.onsubmit = ev => {
 alertForm.elements.on.onchange = () => alertsDo('POST', { alerts_on: alertForm.elements.on.checked }, 'Saving…');
 alertForm.querySelector('.testmail').onclick = () => alertsDo('POST', { test: true }, 'Sending…');
 
-// Four sections, one shown at a time; each loads when it's opened.
+// Five sections, one shown at a time; each loads when it's opened.
 function showTab(name) {
   admin.querySelectorAll('.tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
   admin.querySelectorAll('[data-pane]').forEach(el => { el.hidden = el.dataset.pane !== name; });
@@ -1330,6 +1392,7 @@ function showTab(name) {
   if (name === 'access') adminDo('GET', null, 'Loading people…');
   else if (name === 'messages') loadMessages();
   else if (name === 'alerts') alertsDo('GET', null, 'Loading…');
+  else if (name === 'positions') loadPositions();
   else loadHistory(false);
 }
 admin.querySelector('.tabs').onclick = ev => { const b = ev.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };

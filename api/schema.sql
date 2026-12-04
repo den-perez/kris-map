@@ -28,3 +28,7 @@ UPDATE projects SET alerted_at = datetime('now') WHERE value_usd >= 1000000000;
 ALTER TABLE companies ADD COLUMN alert_usd INTEGER NOT NULL DEFAULT 1000000000;
 ALTER TABLE companies ADD COLUMN alerts_on INTEGER NOT NULL DEFAULT 1;
 CREATE TABLE alert_log (id INTEGER PRIMARY KEY, company_id INTEGER NOT NULL REFERENCES companies(id) ON DELETE CASCADE, project_id INTEGER, project_name TEXT, email TEXT NOT NULL, status TEXT NOT NULL, error TEXT, at TEXT NOT NULL DEFAULT (datetime('now')));
+-- Added 2026-12-04: Admin tabs. last_seen is when someone last used the map (Manage Access shows it); handled_at marks a
+-- contact-form message as dealt with. Run these once on an existing database.
+ALTER TABLE users ADD COLUMN last_seen TEXT;
+ALTER TABLE contact_requests ADD COLUMN handled_at TEXT;
