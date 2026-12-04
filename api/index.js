@@ -28,7 +28,7 @@ export default {
     const url = new URL(req.url), p = url.searchParams;
     if (url.pathname === '/contact') return contact(req, env); // the landing page's form: the only route that needs no sign-in
     const [, route, idText, extra] = url.pathname.split('/');
-    if (!['projects', 'members', 'messages'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
+    if (!['projects', 'members', 'messages', 'changes'].includes(route) || extra !== undefined || (route !== 'projects' && idText)) return reply({ error: 'not found' }, 404);
     if (!KEY.test(p.get('company') || '') || !KEY.test(p.get('map') || '')) return reply({ error: 'no map' }, 404);
 
     const cred = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -50,6 +50,7 @@ export default {
     }
     if (route === 'members') return members(req, env, me, email);
     if (route === 'messages') return messages(req, env, me);
+    if (route === 'changes') return changes(req, env, me, p);
 
     if (req.method === 'GET' && !idText) {
       // The projects list (2+ MB for the US map) is kept in Cloudflare's cache, labelled with the map's latest change,
@@ -266,6 +267,34 @@ async function members(req, env, me, myEmail) {
   const out = results.map(u => ({ email: u.email, role: u.role,
     maps: u.role === 'admin' ? allMaps.map(m => m.key) : allMaps.map(m => m.key).filter(k => (u.maps || '').split(',').includes(k)) }));
   return reply({ me: myEmail, maps: allMaps, members: out });
+}
+
+// The change history of this map's projects, newest first, for admins (the Admin page's History).
+//   GET  /changes?before=<id>  → {changes:[{id, at, action, who, project_id, name, deleted, changes}], more}   (50 at a time)
+//   POST /changes {restore: project_id} → puts a deleted project back (logged as 'restore', so the map's cached list rebuilds)
+// who is the person's email, or null for the automatic map-position placing. changes is the saved JSON: the new fields
+// for a create, [old, new] pairs for an update, null for a delete or restore.
+async function changes(req, env, me, p) {
+  if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
+  if (req.method === 'GET') {
+    const before = /^\d{1,15}$/.test(p.get('before') || '') ? Number(p.get('before')) : 9e15;
+    const { results } = await env.DB.prepare(`SELECT c.id, c.at, c.action, u.email AS who, c.project_id, pr.name,
+        pr.deleted_at IS NOT NULL AS deleted, c.changes
+      FROM project_changes c JOIN projects pr ON pr.id = c.project_id LEFT JOIN users u ON u.id = c.user_id
+      WHERE pr.company_id = ? AND pr.map_id = ? AND c.id < ? ORDER BY c.id DESC LIMIT 51`)
+      .bind(me.company_id, me.map_id, before).all();
+    return reply({ changes: results.slice(0, 50), more: results.length > 50 });
+  }
+  if (req.method !== 'POST') return reply({ error: 'bad request' }, 405);
+  let body; try { body = JSON.parse(await req.text()); } catch (e) { body = null; }
+  if (!body || !Number.isSafeInteger(body.restore) || body.restore < 1) return reply({ error: 'bad request' }, 400);
+  const [res] = await env.DB.batch([
+    env.DB.prepare(`UPDATE projects SET deleted_at = NULL, deleted_by = NULL, updated_at = ${NOW}, updated_by = ?
+      WHERE id = ? AND company_id = ? AND map_id = ? AND deleted_at IS NOT NULL`).bind(me.user_id, body.restore, me.company_id, me.map_id),
+    env.DB.prepare(`INSERT INTO project_changes (project_id, company_id, user_id, action, changes)
+      SELECT ?, ?, ?, 'restore', NULL WHERE changes() > 0`).bind(body.restore, me.company_id, me.user_id),
+  ]);
+  return res.meta.changes ? reply({ ok: true }) : reply({ error: 'not found' }, 404);
 }
 
 // The landing page's contact form messages, newest first (admins of the OWNER company only, last 100).
