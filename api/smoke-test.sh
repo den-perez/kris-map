@@ -3,7 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 T=$(mktemp -d); PORT=8798; U="http://localhost:$PORT/projects?company=texdirt&map=us"
-trap 'kill $DEV 2>/dev/null; rm -rf "$T"' EXIT
+# Stop wrangler itself, not just the npx in front of it: a server left running would answer the next run's checks.
+trap 'kill $DEV 2>/dev/null; pkill -f -- "--persist-to $T" 2>/dev/null; rm -rf "$T"' EXIT
 npx wrangler d1 execute projects-map --local --persist-to "$T" --file schema.sql >/dev/null
 npx wrangler d1 execute projects-map --local --persist-to "$T" --command "
   INSERT INTO companies (id, name, slug) VALUES (1, 'TexDirt', 'texdirt'), (2, 'Other', 'other');
@@ -13,7 +14,7 @@ npx wrangler d1 execute projects-map --local --persist-to "$T" --command "
   INSERT INTO map_access (user_id, map_id) VALUES (1, 1), (1, 2), (2, 1), (2, 2);
   INSERT INTO projects (company_id, map_id, name) VALUES (1, 2, 'Texas only');" >/dev/null
 printf 'PASS_SECRET=localtest\n' > "$T/vars"
-npx wrangler dev --local --persist-to "$T" --env-file "$T/vars" --port $PORT >"$T/log" 2>&1 & DEV=$!
+npx wrangler dev --local --persist-to "$T" --env-file "$T/vars" --port $PORT --test-scheduled >"$T/log" 2>&1 & DEV=$!
 for i in $(seq 1 40); do curl -s "localhost:$PORT" >/dev/null && break; sleep 1; done
 pass() { node -e 'const c=require("crypto"),b=s=>Buffer.from(s).toString("base64url");
   const body=b(JSON.stringify({e:process.argv[1],x:Math.floor(Date.now()/1000)+86400}));
@@ -152,6 +153,39 @@ check "alerts: resume"       "$(curl -s -H "$AD" -X POST -d '{"alerts_on":true,"
 check "alerts: test email"   "$(curl -s -H "$AD" -X POST -d '{"test":true}' "$A")" '"project_name":"Sample Project (test)","email":"ad@x.com","status":"sent"'
 sleep 2; check "test email arrives"   "$(count)" "$((N0 + 2))"
 check "alerts: other company's log" "$(curl -s -H "Authorization: Bearer $(pass ad2@x.com)" "localhost:$PORT/alerts?company=other&map=us")" '"log":[]'
+# Projects put straight into the database (a SQL import, the D1 console) get their email from the every-minute job
+db() { npx wrangler d1 execute projects-map --local --persist-to "$T" --command "$1" --json; }
+tick() { curl -s "localhost:$PORT/__scheduled?cron=*+*+*+*+*" >/dev/null; sleep 3; }
+N1=$(count)
+db "INSERT INTO projects (company_id, map_id, name, value_usd) VALUES (1, 1, 'Imported Big', 2000000000),
+  (1, 1, 'Imported Small', 5000000), (1, 1, 'Imported Old', 3000000000), (1, 1, 'Imported Gone', 3000000000);
+  UPDATE projects SET created_at = datetime('now', '-3 days') WHERE name = 'Imported Old';
+  UPDATE projects SET deleted_at = datetime('now') WHERE name = 'Imported Gone';" >/dev/null
+tick
+check "import: big one emailed"   "$(count)" "$((N1 + 1))"
+check "import: logged"            "$(curl -s -H "$AD" "$A")" '"project_name":"Imported Big","email":"ad@x.com","status":"sent"'
+check "import: marked done"       "$(db "SELECT count(*) AS n FROM projects WHERE name = 'Imported Big' AND alerted_at IS NOT NULL")" '"n": 1'
+tick
+check "import: never twice"       "$(count)" "$((N1 + 1))"
+check "import: small, old, deleted left alone" "$(db "SELECT count(*) AS n FROM alert_log WHERE project_name IN ('Imported Small', 'Imported Old', 'Imported Gone')")" '"n": 0'
+check "import: earlier paused ones not sent" "$(db "SELECT count(*) AS n FROM alert_log WHERE project_name IN ('Mid', 'WhilePaused')")" '"n": 0'
+curl -s -H "$AD" -X POST -d '{"alerts_on":false}' "$A" >/dev/null
+db "INSERT INTO projects (company_id, map_id, name, value_usd) VALUES (1, 1, 'Imported While Paused', 2000000000)" >/dev/null
+tick
+check "import while paused: none" "$(count)" "$((N1 + 1))"
+curl -s -H "$AD" -X POST -d '{"alerts_on":true}' "$A" >/dev/null
+tick
+check "resume: no backlog"        "$(count)" "$((N1 + 1))"
+db "INSERT INTO projects (company_id, map_id, name, value_usd) VALUES (1, 1, 'Imported Under', 500000000)" >/dev/null
+curl -s -H "$AD" -X POST -d '{"alert_usd":100000000}' "$A" >/dev/null
+tick
+check "lower amount: no backlog"  "$(count)" "$((N1 + 1))"
+curl -s -H "$AD" -X POST -d '{"alert_usd":1000000000}' "$A" >/dev/null
+db "INSERT INTO projects (company_id, map_id, name, value_usd) VALUES (1, 2, 'Imported Texas', 7000000000)" >/dev/null
+tick
+check "import after all that"     "$(count)" "$((N1 + 2))"
+mapsin() { grep -A3 "project: $1\$" "$T/log" | sed -n 's/^Text: //p' | xargs cat | grep -o 'sheet=[a-z]*' | sort -u | tr '\n' ,; }
+check "import: right map in link" "[$(mapsin 'Imported Texas')]" '[sheet=texas,]'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 C="localhost:$PORT/contact"
 check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'
