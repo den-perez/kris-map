@@ -1,0 +1,510 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TexDirt | Find Texas Construction Projects to Bid On</title>
+    <link rel="icon" href="favicon.ico">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="description" content="TexDirt maps construction projects across Texas and the US so contractors can find jobs to bid on or join.">
+  <meta property="og:title" content="TexDirt | Find Texas Construction Projects to Bid On">
+  <meta property="og:image" content="https://texdirt.com/og-image.png">
+  <meta property="og:url" content="https://texdirt.com/home">
+  <meta name="robots" content="noindex">
+  <script>try { if (!localStorage.getItem('mapToken')) location.replace('/'); } catch (e) { location.replace('/'); } // shortcut: front-end gate only (the file itself is public); signed-in visitors only, upgrade to a Worker check if the page ever holds anything private</script>
+  <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('hero-tall');</script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js" integrity="sha384-ZBvlAMcOinSpqbKp+h0PpJxrDWCO8veRjvEhIc+Wg2Um8ZUKrbyNtJChA7FhNtCF" crossorigin="anonymous"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --color-tier-1: #D55E00;
+      --color-tier-2: #E69F00;
+      --color-tier-3: #009E73;
+      --color-tier-4: #0072B2;
+      --color-link: #0277BD;
+      --color-text: #222222;
+      --color-text-secondary: #666666;
+      --color-border: #cccccc;
+      --color-bg-panel: #ffffff;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      color: var(--color-text);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-primary {
+      background-color: #E8742C;
+      color: #0E2236;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out, transform 0.1s ease-out;
+    }
+
+    .btn-primary:hover { background-color: #F08A47; }
+    .btn-primary:active, .btn-ghost:active { transform: translateY(1px); }
+
+    .btn-ghost {
+      color: white;
+      border: 1px solid #8FA6BD;
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.1s ease-out;
+    }
+    .btn-ghost:hover { background-color: rgba(255,255,255,.1); border-color: white; }
+
+    a:focus-visible { outline: 2px solid #E8742C; outline-offset: 2px; }
+    ::selection { background: #E8742C; color: #0E2236; }
+
+    .hero-bg { background-color: #16324F; background-image:
+      url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='white' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"),
+      radial-gradient(60% 70% at 100% 100%, rgba(232,116,44,.22), transparent 70%),
+      linear-gradient(155deg, #1F4468 0%, #16324F 45%, #0E2236 100%);
+      background-size: 600px 400px, auto, auto; }
+    .topo { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400' fill='none' stroke='%2316324F' stroke-opacity='.07' stroke-width='1.5'><path d='M-20 60C100 20 180 110 300 70S500 20 620 70'/><path d='M-20 100C100 60 180 150 300 110S500 60 620 110'/><path d='M-20 140C100 100 180 190 300 150S500 100 620 150'/><path d='M-20 260C120 300 200 210 330 260S520 310 620 250'/><path d='M-20 300C120 340 200 250 330 300S520 350 620 290'/><path d='M-20 340C120 380 200 290 330 340S520 390 620 330'/></svg>"); background-size: 600px 400px; }
+    .tile { transition: border-color .2s ease-out, background-color .2s ease-out; }
+    .topo-dark { background-image: radial-gradient(circle at 80% 20%, rgba(255,255,255,.16) 0 70px, transparent 71px), radial-gradient(circle at 15% 90%, rgba(255,255,255,.1) 0 50px, transparent 51px); }
+    .tile:hover { border-color: #E8742C; background-color: #FDEBDD; }
+
+    /* Hero sequence: text rises, pins drop one by one, then the card slides in. */
+    @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+    @keyframes drop { from { opacity: 0; transform: translateY(-16px) scale(.6); } to { opacity: 1; transform: none; } }
+    @keyframes card { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .rise { animation: rise .6s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d); }
+    .pinlayer { position: absolute; inset: 0; }
+    .pinwrap { position: absolute; width: 28px; height: 34px; margin: -34px 0 0 -14px; transform-origin: center bottom; }
+    .pin { width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); box-sizing: border-box; }
+    .pin iconify-icon { transform: rotate(45deg); font-size: 17px; }
+    .bubble { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: rgba(55,71,79,.22); display: grid; place-items: center; }
+    .bubble b { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #263238; box-shadow: inset 0 0 0 2px #455A64; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+    .hero-pins > * { animation: drop .5s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(.4s + var(--i) * 70ms); }
+    .card-in { animation: card .6s cubic-bezier(.16,1,.3,1) both; animation-delay: 1.4s; }
+    @media (prefers-reduced-motion: reduce) {
+      .rise, .hero-pins > *, .card-in { animation-name: fade; animation-duration: .3s; animation-delay: 0s; }
+      .btn-primary:active, .btn-ghost:active { transform: none; }
+    }
+
+    .btn-secondary {
+      background-color: white;
+      color: var(--color-link);
+      border: 1px solid var(--color-link);
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 24px;
+      border-radius: 4px;
+      font-weight: 500;
+      transition: background-color 0.2s ease-out;
+    }
+
+    .btn-secondary:hover {
+      background-color: #f0f7fb;
+    }
+
+    .map-pin {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid white;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    /* Scroll reveals. Hidden only when the script below adds .anim, so a failed script never hides content; each section has its own motion. */
+    .anim [data-reveal] { opacity: 0; transition: opacity .7s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1), filter .8s cubic-bezier(.16,1,.3,1), clip-path .9s cubic-bezier(.16,1,.3,1); transition-delay: var(--d, 0s); }
+    .anim [data-reveal].in { opacity: 1; transform: none; filter: none; clip-path: inset(0); }
+    .anim [data-reveal=up] { transform: translateY(24px); }
+    .anim [data-reveal=left] { transform: translateY(28px); }
+    .anim [data-reveal=right] { transform: translateY(28px); }
+    @media (min-width: 768px) {
+      .anim [data-reveal=left] { transform: translateX(-56px); }
+      .anim [data-reveal=right] { transform: translateX(56px); }
+    }
+    .anim [data-reveal=pop] { transform: translateY(20px) scale(.85); }
+    .anim [data-reveal=wipe] { clip-path: inset(100% 0 0 0); transform: translateY(16px); }
+    .anim [data-reveal=blur] { filter: blur(8px); transform: translateX(-20px); }
+    .anim [data-reveal=zoom] { transform: scale(.94); }
+    .topo { background-position: 0 var(--py, 0px); }
+    /* Hero fills the first screen at load, then eases down to its natural height on the first scroll (script at the bottom). */
+    .hero-tall #hero { min-height: calc(100svh - 60px); display: flex; flex-direction: column; justify-content: center; transition: min-height .9s cubic-bezier(.16,1,.3,1); }
+    .hero-tall #hero > div { width: 100%; }
+    @media (min-width: 768px) { .hero-tall #hero { min-height: calc(100svh - 72px); } }
+    #contact { scroll-margin-top: 72px; }
+    .cf-input { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #222; }
+    .cf-input:focus { outline: 2px solid #0288D1; outline-offset: 0; border-color: #0288D1; }
+    .cf-input[aria-invalid=true] { border-color: #C62828; }
+    #cf-submit:disabled { opacity: .6; cursor: default; }
+  </style>
+  <link rel="stylesheet" href="tailwind.css"> <!-- built from this page's classes: npx tailwindcss@3.4.17 -i in.css -o tailwind.css --minify, in.css = the three @tailwind lines -->
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mockmap" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">
+<rect width="600" height="400" fill="#EAEFEA"/><rect x="20" y="30" width="150" height="90" rx="4" fill="#DDE6DD"/><rect x="380" y="200" width="190" height="130" rx="4" fill="#DDE6DD"/><rect x="60" y="230" width="120" height="110" rx="4" fill="#E3E9E3"/>
+<path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
+<g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
+
+
+</symbol></svg>
+  <div class="min-h-screen bg-white" data-sd-id="1">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white border-b border-[#ddd] h-[60px] md:h-[72px]" data-sd-id="2">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between" data-sd-id="3">
+        <div class="flex items-center gap-8" data-sd-id="4">
+          <a href="home" id="nav-logo-link" class="flex items-center" data-sd-id="5">
+            <img src="logo.png" alt="TexDirt Logo" class="h-10 md:h-12 w-auto" data-sd-id="6">
+          </a>
+          <div class="hidden lg:flex items-center gap-6" data-sd-id="7">
+            <a href="#features" id="nav-features-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="9">Features</a>
+            <a href="#how-it-works" id="nav-how-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="8">How it works</a>
+            <a href="#faq" id="nav-faq-link" class="text-[14px] font-medium text-gray-700 hover:text-[#0277BD]" data-sd-id="10">FAQ</a>
+          </div>
+        </div>
+        <div class="flex items-center gap-4" data-sd-id="11">
+          <a href="/" id="nav-cta-link" class="btn-primary text-[14px]" data-sd-id="13">Open the map</a>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="hero" class="hero-bg pt-16 pb-20 md:pt-24 md:pb-32 px-4" data-sd-id="14">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center" data-sd-id="15">
+        <div class="max-w-xl" data-sd-id="16">
+          <h1 class="rise text-4xl md:text-5xl font-bold tracking-tight text-white mb-6 leading-[1.15]" style="--d:0ms" data-sd-id="17">
+            Find every major construction project in Texas.
+          </h1>
+          <p class="rise text-lg text-[#C9D6E3] mb-8 leading-relaxed" style="--d:80ms" data-sd-id="18">
+            TexDirt maps active excavation, site-work, and dirt projects. Get direct owner contacts, GC information, and project values before anyone else.
+          </p>
+          <div class="rise flex flex-col sm:flex-row gap-4" style="--d:160ms" data-sd-id="19">
+            <a href="/" id="hero-primary-cta" class="btn-primary min-w-[200px]" data-sd-id="20">Open the map</a>
+            <a href="#contact" id="hero-secondary-cta" class="btn-ghost min-w-[200px]" data-sd-id="21">Request access</a>
+          </div>
+        </div>
+        
+        <!-- Map Mockup -->
+        <div class="relative bg-slate-100 rounded-lg overflow-hidden border border-[#ccc] shadow-xl aspect-[4/3]" data-sd-id="22">
+          <svg class="absolute inset-0 w-full h-full" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map of project pins in four value-tier colors">
+<rect width="600" height="400" fill="#EAEFEA"/><rect x="20" y="30" width="150" height="90" rx="4" fill="#DDE6DD"/><rect x="380" y="200" width="190" height="130" rx="4" fill="#DDE6DD"/><rect x="60" y="230" width="120" height="110" rx="4" fill="#E3E9E3"/>
+<path d="M-10 210 C120 160 220 260 340 200 S520 130 610 170" fill="none" stroke="#BFD9EA" stroke-width="16"/>
+<g stroke="#fff" stroke-width="7" fill="none"><path d="M0 120 H600"/><path d="M0 300 H600"/><path d="M200 0 V400"/><path d="M450 0 V400"/></g>
+<g stroke="#fff" stroke-width="3" fill="none"><path d="M0 60 L600 90"/><path d="M320 0 L280 400"/><path d="M0 360 L600 330"/></g>
+
+
+</svg>
+          <div class="pinlayer hero-pins"></div>
+
+          <!-- Project Detail Card Overlay -->
+          <div class="card-in absolute top-6 right-6 w-72 bg-white shadow-2xl rounded border border-[#ddd] p-4 z-10" data-sd-id="33">
+            <div class="flex justify-between items-start mb-3" data-sd-id="34">
+              <span class="px-2 py-0.5 bg-[#FFF3C4] text-[#5D4300] text-[12px] font-semibold rounded" data-sd-id="35">New</span>
+              <iconify-icon icon="material-symbols:star-outline" class="text-[#757575] text-xl"></iconify-icon>
+            </div>
+            <p class="text-[15px] font-bold text-[#222] mb-1" data-sd-id="36">North Houston Logistics Center</p>
+            <p class="text-[13px] text-[#666] mb-3" data-sd-id="37">Excavation &amp; Utilities</p>
+            <div class="space-y-2 border-t border-[#eee] pt-3" data-sd-id="38">
+              <div data-sd-id="39">
+                <span class="text-[12px] text-[#666] uppercase block" data-sd-id="40">Value Tier</span>
+                <span class="text-[15px] font-semibold text-[#D55E00]" data-sd-id="41">$1B+ (Tier 1)</span>
+              </div>
+              <div data-sd-id="42">
+                <span class="text-[12px] text-[#666] uppercase block" data-sd-id="43">Primary GC</span>
+                <span class="text-[15px] font-semibold" data-sd-id="44">Texas Earthwork Co.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="topo py-24 px-4" data-sd-id="56">
+      <div class="max-w-7xl mx-auto space-y-24" data-sd-id="57">
+        <!-- Feature 1 -->
+        <div class="flex flex-col md:flex-row items-center gap-16" data-sd-id="58">
+          <div class="md:w-1/2 space-y-6" data-sd-id="59">
+            <div class="w-12 h-12 bg-[#0277BD]/10 rounded-lg flex items-center justify-center" data-sd-id="60">
+              <iconify-icon icon="material-symbols:map-outline" class="text-2xl text-[#0277BD]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="61">Map every project by value tier</h2>
+            <p class="text-[#666] text-lg" data-sd-id="62">
+              Visualize the landscape of Texas construction. Tiers are color-coded from $100M up to $1B+ so you can prioritize the projects that move the needle for your business.
+            </p>
+          </div>
+          <div class="md:w-1/2 rounded-xl aspect-video border border-[#ddd] bg-[#16324F] flex items-center justify-center p-6">
+            <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm p-5">
+              <h3 class="text-[12px] uppercase text-[#666] mb-4">Key</h3>
+              <ul class="space-y-4">
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#D55E00"><iconify-icon icon="material-symbols:warehouse" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 1</span><span class="ml-auto text-[14px] text-[#666] text-right">$1B+</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#E69F00"><iconify-icon icon="material-symbols:bolt" style="color:#212121"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 2</span><span class="ml-auto text-[14px] text-[#666] text-right">$500M–1B</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#009E73"><iconify-icon icon="material-symbols:water-drop" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 3</span><span class="ml-auto text-[14px] text-[#666] text-right">$100–500M</span></li>
+              <li class="flex items-center gap-4"><span class="pinwrap" style="position:relative;margin:0;flex:none"><span class="pin" style="background:#0072B2"><iconify-icon icon="material-symbols:corporate-fare" style="color:#fff"></iconify-icon></span></span><span class="font-semibold text-[#222]">Tier 4</span><span class="ml-auto text-[14px] text-[#666] text-right">Smaller or no value listed</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature 2 -->
+        <div class="flex flex-col md:flex-row-reverse items-center gap-16" data-sd-id="65">
+          <div class="md:w-1/2 space-y-6" data-sd-id="66">
+            <div class="w-12 h-12 bg-[#009E73]/10 rounded-lg flex items-center justify-center" data-sd-id="67">
+              <iconify-icon icon="material-symbols:filter-alt-outline" class="text-2xl text-[#009E73]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="68">Filter by tier, category, and status</h2>
+            <p class="text-[#666] text-lg" data-sd-id="69">
+              Don't waste time on irrelevant leads. Drill down by project type (Excavation, Concrete, Utilities) or lifecycle status to find exactly what fits your crew's capacity.
+            </p>
+          </div>
+          <div class="md:w-1/2 bg-[#00795A] rounded-xl aspect-video border border-[#ddd] flex items-center justify-center p-6">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-5">
+              <div class="flex items-center justify-between mb-4"><span class="text-[14px] font-semibold text-[#0277BD]">Hide filters</span><span class="text-[12px] text-[#666]">3 on</span></div>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Category: Healthcare"><span><span class="text-[#666]">Category: </span><span class="font-semibold text-[#222]">Healthcare</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Start: Starts within 6 months"><span><span class="text-[#666]">Start: </span><span class="font-semibold text-[#222]">Starts within 6 months</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-[#e3f0fa] border-[#0288D1] text-[14px]" role="img" aria-label="Show: New or updated"><span><span class="text-[#666]">Show: </span><span class="font-semibold text-[#222]">New or updated</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+                <div class="flex items-center justify-between h-10 px-3 rounded border bg-white border-[#ccc] text-[14px]" role="img" aria-label="Status: Any status"><span><span class="text-[#666]">Status: </span><span class="font-semibold text-[#222]">Any status</span></span><iconify-icon icon="material-symbols:expand-more" class="text-xl text-[#666]"></iconify-icon></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature 3 -->
+        <div class="flex flex-col md:flex-row items-center gap-16" data-sd-id="75">
+          <div class="md:w-1/2 space-y-6" data-sd-id="76">
+            <div class="w-12 h-12 bg-[#E69F00]/10 rounded-lg flex items-center justify-center" data-sd-id="77">
+              <iconify-icon icon="material-symbols:person-search-outline" class="text-2xl text-[#E69F00]"></iconify-icon>
+            </div>
+            <h2 class="text-3xl font-bold text-[#222]" data-sd-id="78">Direct access to decision makers</h2>
+            <p class="text-[#666] text-lg" data-sd-id="79">
+              We provide the owner, general contractor, and direct contact details for every listing. Star projects to save them for later and track your outreach efforts.
+            </p>
+          </div>
+          <div class="md:w-1/2 w-full bg-[#E8742C] rounded-xl md:aspect-video border border-[#ddd] flex items-center justify-center p-6" data-sd-id="80">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-5 space-y-3" data-sd-id="81">
+              <div class="flex justify-between" data-sd-id="82">
+                <div class="font-bold" data-sd-id="83">Primary Contact</div>
+                <iconify-icon icon="material-symbols:star" class="text-[#8D6E00]"></iconify-icon>
+              </div>
+              <div class="text-[15px]" data-sd-id="84">James R. Richardson</div>
+              <div class="text-[#0277BD] text-[14px]" data-sd-id="85">j.richardson@earthworkco.com</div>
+              <div class="text-[#666] text-[14px]" data-sd-id="86">(512) 555-0198</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it Works -->
+    <section id="how-it-works" class="bg-[#f8f9fa] py-24 px-4" data-sd-id="87">
+      <div class="max-w-7xl mx-auto" data-sd-id="88">
+        <h2 class="text-3xl font-bold text-center mb-16" data-sd-id="89">How to win more work</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-12" data-sd-id="90">
+          <div class="text-center space-y-4" data-sd-id="91">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="92">1</div>
+            <h3 class="text-xl font-bold" data-sd-id="93">Browse the map</h3>
+            <p class="text-[#666]" data-sd-id="94">See all major infrastructure and commercial projects across Texas in one unified view.</p>
+          </div>
+          <div class="text-center space-y-4" data-sd-id="95">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="96">2</div>
+            <h3 class="text-xl font-bold" data-sd-id="97">Pick a project</h3>
+            <p class="text-[#666]" data-sd-id="98">Review project details, value tiers, and status to find the perfect fit for your expertise.</p>
+          </div>
+          <div class="text-center space-y-4" data-sd-id="99">
+            <div class="w-16 h-16 bg-[#FDEBDD] border-2 border-[#E8742C] text-[#16324F] rounded-full flex items-center justify-center mx-auto text-xl font-bold" data-sd-id="100">3</div>
+            <h3 class="text-xl font-bold" data-sd-id="101">Reach out and bid</h3>
+            <p class="text-[#666]" data-sd-id="102">Use the contact data provided to connect with decision makers and get on the bid list.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Who it is for -->
+    <section class="py-24 px-4" style="background:linear-gradient(160deg,#FFF4EA 0%,#FBDDC2 100%)" data-sd-id="103">
+      <div class="max-w-7xl mx-auto" data-sd-id="104">
+        <div class="text-center max-w-2xl mx-auto mb-16" data-sd-id="105">
+          <h2 class="text-3xl font-bold mb-4 text-[#0E2236]" data-sd-id="106">Built for the trades</h2>
+          <p class="text-[#444]" data-sd-id="107">TexDirt is the daily essential for contractors who need current project data to keep their pipeline full.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4" data-sd-id="108">
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#16324F"><iconify-icon icon="material-symbols:front-loader" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Excavation Teams</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#00795A"><iconify-icon icon="material-symbols:foundation" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Concrete Crews</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#0072B2"><iconify-icon icon="material-symbols:plumbing" style="color:#fff;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">Utility Contractors</div>
+          </div>
+          <div class="tile bg-white border border-[#ddd] rounded-lg overflow-hidden text-center font-semibold">
+            <div class="topo-dark aspect-[4/3] flex items-center justify-center" style="background-color:#E8742C"><iconify-icon icon="material-symbols:engineering" style="color:#0E2236;font-size:80px" aria-hidden="true"></iconify-icon></div>
+            <div class="p-4 text-[#222]">GCs Seeking Subs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="bg-[#f8f9fa] py-24 px-4" data-sd-id="113">
+      <div class="max-w-3xl mx-auto" data-sd-id="114">
+        <h2 class="text-3xl font-bold text-center mb-12" data-sd-id="115">Frequently Asked Questions</h2>
+        <div class="space-y-6" data-sd-id="116">
+          <div class="bg-white p-6 border border-[#ddd] rounded-lg" data-sd-id="117">
+            <h3 class="font-bold mb-2" data-sd-id="118">How do I know what's new?</h3>
+            <p class="text-[#666] text-[14px]" data-sd-id="119">Projects added or changed in the past week are marked New on the map and in the list.</p>
+          </div>
+          <div class="bg-white p-6 border border-[#ddd] rounded-lg" data-sd-id="123">
+            <h3 class="font-bold mb-2" data-sd-id="124">Does this cover residential projects?</h3>
+            <p class="text-[#666] text-[14px]" data-sd-id="125">TexDirt focuses primarily on major commercial, industrial, and public works projects.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="bg-white py-24 px-4">
+      <div class="max-w-xl mx-auto">
+        <h2 class="text-3xl font-bold text-center mb-3 text-[#222]">Request access</h2>
+        <p class="text-center text-[#666] mb-10">Tell us a little about your company and what you're looking for. We'll get back to you by email.</p>
+        <form id="contact-form" class="space-y-5 border border-[#ddd] rounded-xl p-6 md:p-8 shadow-sm" novalidate>
+          <div>
+            <label for="cf-name" class="block text-[14px] font-semibold text-[#222] mb-1">Name</label>
+            <input id="cf-name" name="name" type="text" autocomplete="name" required maxlength="100" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-email" class="block text-[14px] font-semibold text-[#222] mb-1">Email</label>
+            <input id="cf-email" name="email" type="email" autocomplete="email" required maxlength="200" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-company" class="block text-[14px] font-semibold text-[#222] mb-1">Company <span class="font-normal text-[#666]">(optional)</span></label>
+            <input id="cf-company" name="company" type="text" autocomplete="organization" maxlength="150" class="cf-input">
+          </div>
+          <div>
+            <label for="cf-message" class="block text-[14px] font-semibold text-[#222] mb-1">How can we help?</label>
+            <textarea id="cf-message" name="message" rows="4" required maxlength="2000" class="cf-input"></textarea>
+          </div>
+          <div class="absolute -left-[9999px]" aria-hidden="true"><label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <p id="cf-error" class="text-[14px] text-[#C62828]" role="alert" hidden></p>
+          <button type="submit" id="cf-submit" class="btn-primary h-[48px] w-full font-bold">Send request</button>
+        </form>
+        <p id="cf-done" class="hidden text-center border border-[#ddd] rounded-xl p-8 text-[#222]" role="status" tabindex="-1"><b class="block text-xl mb-2">Thanks, we got it.</b>We'll reply to the email you gave us.</p>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="py-20 bg-[#16324F] text-white px-4 text-center" data-sd-id="126">
+      <div class="max-w-3xl mx-auto" data-sd-id="127">
+        <h2 class="text-3xl font-bold mb-6" data-sd-id="128">Stop hunting for leads. Start bidding.</h2>
+        <p class="text-lg text-[#C9D6E3] mb-10" data-sd-id="129">Open the map and find your next job.</p>
+        <a href="/" id="final-cta-btn" class="btn-primary h-[52px] px-8 font-bold shadow-lg" data-sd-id="130">Open the map now</a>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="py-12 px-4 border-t border-[#ddd]" data-sd-id="131">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8" data-sd-id="132">
+        <div class="flex flex-col gap-4" data-sd-id="133">
+          <img src="logo.png" alt="TexDirt Logo" class="h-16 w-auto self-start" data-sd-id="134">
+          <p class="text-[12px] text-[#666]" data-sd-id="135">© 2026 TexDirt. All rights reserved.</p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+<script>
+// Same pins as the map: teardrop in the tier color (Okabe-Ito) with the category icon, plus a cluster bubble.
+const TIERS = [['#D55E00', '#fff'], ['#E69F00', '#212121'], ['#009E73', '#fff'], ['#0072B2', '#fff']];
+const PINS = [[20,22,0,'warehouse'],[35,62,2,'water_drop'],[55,40,3,'corporate_fare'],[15,75,1,'front_loader'],[70,78,2,'school'],[83,30,3,'local_hospital'],[42,15,1,'bolt'],[63,15,2,'factory'],[7,42,3,'train'],[93,62,0,'location_city'],[50,82,3,'apartment']];
+document.querySelectorAll('.pinlayer').forEach(layer => {
+  layer.innerHTML = PINS.map(([x, y, t, icon], i) =>
+    `<div class="pinwrap" style="left:${x}%;top:${y}%;--i:${i}"><div class="pin" style="background:${TIERS[t][0]}"><iconify-icon icon="material-symbols:${icon.replace(/_/g,'-')}" style="color:${TIERS[t][1]}"></iconify-icon></div></div>`).join('') +
+    `<div class="bubble" style="left:60%;top:65%;--i:11"><b>12</b></div>`;
+});
+</script>
+<script>
+// Scroll reveals: each section gets its own motion (features slide in from alternating sides, steps pop, trade tiles wipe up, FAQ answers blur in, the closing call zooms). The features' contour lines drift slower than the page.
+(() => {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tag = (els, kind, step = 0) => els.forEach((el, i) => { el.dataset.reveal = kind; if (step) el.style.setProperty('--d', i * step + 's'); });
+  const all = s => [...document.querySelectorAll(s)];
+  all('#features > div > div').forEach(row => {
+    const rev = row.className.includes('flex-row-reverse');
+    const [a, b] = row.children;
+    tag([a], rev ? 'right' : 'left'); tag([b], rev ? 'left' : 'right');
+    b.style.setProperty('--d', '.12s');
+  });
+  tag(all('#how-it-works h2, #faq h2, #contact h2, #contact-form, section:has(.tile) .text-center'), 'up');
+  tag(all('#how-it-works .grid > div'), 'pop', .12);
+  tag(all('.tile'), 'wipe', .09);
+  tag(all('#faq .space-y-6 > div'), 'blur', .1);
+  tag(all('#final-cta-btn')[0] ? [document.querySelector('#final-cta-btn').parentElement] : [], 'zoom');
+  document.documentElement.classList.add('anim');
+  // A clipped element never counts as "on screen", so the wipe tiles are watched through their grid.
+  const done = el => { el.classList.add('in'); setTimeout(() => { delete el.dataset.reveal; el.classList.remove('in'); el.style.removeProperty('--d'); }, 1800); }; // dropping the hook gives hover styles back
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    (e.target.dataset.reveal ? [e.target] : [...e.target.querySelectorAll(':scope > [data-reveal=wipe]')]).forEach(done);
+  }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
+  // Hero: measure its natural height, then ease down to it; drop the tall layout when done.
+  addEventListener('scroll', () => {
+    const hero = document.getElementById('hero'), root = document.documentElement;
+    if (!root.classList.contains('hero-tall')) return;
+    hero.style.transition = 'none'; hero.style.minHeight = '0';
+    const natural = hero.offsetHeight;
+    hero.style.minHeight = ''; hero.offsetHeight; hero.style.transition = '';
+    hero.style.minHeight = natural + 'px';
+    setTimeout(() => { root.classList.remove('hero-tall'); hero.style.minHeight = ''; }, 1000);
+  }, { once: true, passive: true });
+  // Watching starts at the first scroll, so nothing animates while the page loads.
+  addEventListener('scroll', () => all('[data-reveal]').forEach(el => io.observe(el.dataset.reveal === 'wipe' ? el.parentElement : el)), { once: true, passive: true });
+  const feat = document.getElementById('features');
+  let tick = false;
+  addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { tick = false; feat.style.setProperty('--py', feat.getBoundingClientRect().top * .25 + 'px'); }); }, { passive: true });
+})();
+</script>
+<script>
+// Contact form: saved by the API (POST /contact on api.texdirt.com), so nothing leaves Kris's Cloudflare account.
+(() => {
+  const form = document.getElementById('contact-form'), err = document.getElementById('cf-error'), btn = document.getElementById('cf-submit');
+  const fail = (msg, field) => { err.textContent = msg; err.hidden = false; form.querySelectorAll('.cf-input').forEach(i => i.removeAttribute('aria-invalid')); if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); } };
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    err.hidden = true;
+    const f = form.elements;
+    if (!f.name.value.trim()) return fail('Please enter your name.', f.name);
+    if (!f.email.validity.valid || !f.email.value.trim()) return fail('Please enter a valid email address.', f.email);
+    if (!f.message.value.trim()) return fail('Please tell us what you need.', f.message);
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const res = await fetch('https://api.texdirt.com/contact', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || '');
+      form.hidden = true;
+      const done = document.getElementById('cf-done'); done.classList.remove('hidden'); done.focus();
+    } catch (x) {
+      fail(x.message || "That didn't send. Please try again in a moment.");
+      btn.disabled = false; btn.textContent = 'Send request';
+    }
+  });
+})();
+</script>
+</body></html>
