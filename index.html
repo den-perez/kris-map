@@ -258,6 +258,15 @@
   .leaflet-bar > .locate:not(:last-child) { border-bottom: 1px solid #ccc; }
   .locate[hidden] { display: none; }
   .locate svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  /* Short screens (a phone on its side): the Share, grouping and gear bar goes side by side, so it doesn't cover the
+     bottom of the Texas, zoom, location and background bar. */
+  @media (max-height: 420px) {
+    .gear .leaflet-bar { display: flex; }
+    .gear .leaflet-bar > .locate:not(:last-child) { border-bottom: 0; border-right: 1px solid #ccc; }
+    .gear .leaflet-bar > .locate:first-child { border-radius: 2px 0 0 2px; }
+    .gear .leaflet-bar > .locate:last-child { border-radius: 0 2px 2px 0; }
+    html.dark .gear .leaflet-bar > .locate:not(:last-child) { border-right-color: #3B444B; }
+  }
   #list button.selected { background: #e3f0fa; box-shadow: inset 0 0 0 1px #90CAF9; }
   /* Star toggle on the right of each row; the row keeps room for it. */
   #list li { position: relative; }
@@ -388,7 +397,7 @@
   #detail .dtop { padding: 10px 16px 0; }
   #detail .back { font: inherit; font-size: 13px; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 4px 0; cursor: pointer; }
   #detail .back:hover, .acts2 button:hover { text-decoration: underline; }
-  #dbody { padding: 4px 16px 16px; }
+  #dbody { padding: 4px 16px 16px; overflow-wrap: break-word; } /* a long unbroken word in the name or facts wraps too */
   #dname { margin: 6px 0 8px; font-size: 18px; line-height: 1.3; text-wrap: balance; }
   #dname:focus { outline: none; } /* focused so screen readers start here; it isn't a control */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
@@ -406,7 +415,8 @@
   #detail dt { color: #666; font-size: 12px; }
   #detail dd { margin: 0; overflow-wrap: anywhere; }
   #detail dd a { color: #0277BD; }
-  .notes { margin: 0 0 14px; padding: 10px 12px; background: #F5F7F8; border-radius: 6px; white-space: pre-line; text-wrap: pretty; }
+  .notes { margin: 0 0 14px; padding: 10px 12px; background: #F5F7F8; border-radius: 6px; white-space: pre-line; text-wrap: pretty;
+    overflow-wrap: anywhere; } /* long web addresses break instead of pushing the details sideways */
   .acts2 { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; }
   .acts2 button { font: inherit; font-weight: 600; color: #0277BD; background: none; border: 0; padding: 6px 0; cursor: pointer; }
   .acts2 .del { color: #C62828; }
