@@ -38,3 +38,8 @@ ALTER TABLE contact_requests ADD COLUMN sender TEXT;
 -- projects, history and stars. Hide one with UPDATE maps SET hidden_at = datetime('now') WHERE key = 'us'; show it again
 -- with hidden_at = NULL. Run the ALTER once on an existing database, before deploying the API that uses it.
 ALTER TABLE maps ADD COLUMN hidden_at TEXT;
+-- Added 2026-12-05: the every-minute $1B check (alertMissed) read the whole projects table, and the whole alert_log once for
+-- each recent project. These let it read just the recent projects not yet emailed about (on the live database: 14,705 rows a
+-- run down to about 600). Run once on an existing database.
+CREATE INDEX projects_unalerted ON projects(created_at) WHERE alerted_at IS NULL AND deleted_at IS NULL;
+CREATE INDEX alert_log_by_project ON alert_log(project_id);
