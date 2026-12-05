@@ -34,3 +34,7 @@ ALTER TABLE users ADD COLUMN last_seen TEXT;
 ALTER TABLE contact_requests ADD COLUMN handled_at TEXT;
 -- Added 2026-12-04: the contact form's per-visitor limit (a keyed hash of the sender's address). Run once on an existing database.
 ALTER TABLE contact_requests ADD COLUMN sender TEXT;
+-- Added 2026-12-05: a map with hidden_at set doesn't show anywhere (switcher, Manage Access, alert emails) but keeps all its
+-- projects, history and stars. Hide one with UPDATE maps SET hidden_at = datetime('now') WHERE key = 'us'; show it again
+-- with hidden_at = NULL. Run the ALTER once on an existing database, before deploying the API that uses it.
+ALTER TABLE maps ADD COLUMN hidden_at TEXT;

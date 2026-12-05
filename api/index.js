@@ -39,14 +39,14 @@ export default {
     if (!email) return reply({ error: 'signin' }, 401);
     const me = await env.DB.prepare(`SELECT u.id AS user_id, u.email_alerts, u.last_seen, m.role, mp.id AS map_id, c.id AS company_id, c.slug
       FROM users u JOIN memberships m ON m.user_id = u.id JOIN companies c ON c.id = m.company_id
-      JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ?
+      JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ? AND mp.key = ? AND mp.hidden_at IS NULL
       AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id))`)
       .bind(email, p.get('company'), p.get('map')).first();
     if (!me) {
       // Not on this map. If they can open others in the company, say which, so the page can switch to one of them.
       const { results: maps } = await env.DB.prepare(`SELECT mp.key, mp.name FROM users u JOIN memberships m ON m.user_id = u.id
         JOIN companies c ON c.id = m.company_id JOIN maps mp ON mp.company_id = c.id WHERE u.email = ? AND c.slug = ?
-        AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id)) ORDER BY mp.id`)
+        AND mp.hidden_at IS NULL AND (m.role = 'admin' OR EXISTS (SELECT 1 FROM map_access a WHERE a.user_id = u.id AND a.map_id = mp.id)) ORDER BY mp.id`)
         .bind(email, p.get('company')).all();
       return reply({ error: 'not allowed', email, maps }, 403);
     }
@@ -70,7 +70,7 @@ export default {
       const [{ results: [ver] }, { results: maps }, { results: starred }] = await env.DB.batch([
         env.DB.prepare('SELECT count(*) AS n, max(updated_at) AS v FROM projects WHERE company_id = ? AND map_id = ?')
           .bind(me.company_id, me.map_id),
-        env.DB.prepare(`SELECT key, name FROM maps mp WHERE company_id = ? AND (? = 'admin' OR EXISTS
+        env.DB.prepare(`SELECT key, name FROM maps mp WHERE company_id = ? AND hidden_at IS NULL AND (? = 'admin' OR EXISTS
           (SELECT 1 FROM map_access a WHERE a.user_id = ? AND a.map_id = mp.id)) ORDER BY id`).bind(me.company_id, me.role, me.user_id), // names for the switcher
         env.DB.prepare(`SELECT s.project_id AS id FROM stars s JOIN projects pr ON pr.id = s.project_id
           WHERE s.user_id = ? AND pr.company_id = ? AND pr.map_id = ? AND pr.deleted_at IS NULL ORDER BY s.project_id`)
@@ -164,7 +164,8 @@ async function alertMissed(env) {
   try {
     const { results } = await env.DB.prepare(`SELECT ${COLS.split(', ').map(c => 'p.' + c).join(', ')}, p.company_id, p.map_id,
         mp.key AS map_key FROM projects p JOIN companies c ON c.id = p.company_id JOIN maps mp ON mp.id = p.map_id
-      WHERE p.alerted_at IS NULL AND p.deleted_at IS NULL AND c.alerts_on = 1 AND p.value_usd >= coalesce(c.alert_usd, ?)
+      WHERE p.alerted_at IS NULL AND p.deleted_at IS NULL AND mp.hidden_at IS NULL AND c.alerts_on = 1
+        AND p.value_usd >= coalesce(c.alert_usd, ?)
         AND p.created_at >= datetime('now', ?) AND NOT EXISTS (SELECT 1 FROM alert_log a WHERE a.project_id = p.id)
       ORDER BY p.id LIMIT 10`).bind(BIG_USD, `-${CATCHUP_HOURS} hours`).all();
     for (const p of results) await alertBig(env, { company_id: p.company_id, map_id: p.map_id }, p.map_key, p, null);
@@ -253,7 +254,8 @@ async function lookUp(q) {
 // Nobody can change or remove themselves, so the company always keeps the admin who is doing it.
 async function members(req, env, me, myEmail) {
   if (me.role !== 'admin') return reply({ error: 'not an admin' }, 403);
-  const { results: allMaps } = await env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? ORDER BY id').bind(me.company_id).all();
+  const { results: allMaps } = await env.DB.prepare('SELECT key, name FROM maps WHERE company_id = ? AND hidden_at IS NULL ORDER BY id')
+    .bind(me.company_id).all();
   if (req.method !== 'GET') {
     let b = null;
     try { b = JSON.parse(await req.text()); } catch (e) { /* checked below */ }
@@ -281,7 +283,7 @@ async function members(req, env, me, myEmail) {
       ];
       if (want) {
         stmts.push(env.DB.prepare(`DELETE FROM map_access WHERE user_id = (SELECT id FROM users WHERE email = ?)
-          AND map_id IN (SELECT id FROM maps WHERE company_id = ?)`).bind(email, me.company_id));
+          AND map_id IN (SELECT id FROM maps WHERE company_id = ? AND hidden_at IS NULL)`).bind(email, me.company_id));
         for (const k of want) stmts.push(env.DB.prepare(`INSERT INTO map_access (user_id, map_id) SELECT u.id, mp.id FROM users u, maps mp
           WHERE u.email = ? AND mp.company_id = ? AND mp.key = ?`).bind(email, me.company_id, k));
       } else {
