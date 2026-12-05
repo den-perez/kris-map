@@ -54,8 +54,11 @@ Zoomed in to street level, each pin shows its project name beside it. On phones,
 
 Each sheet has its own link:
 
-- Texas: https://texdirt.com/ (the default)
-- US: https://texdirt.com/?sheet=us
+- Texas: https://texdirt.com/ (the default, and for now the only one)
+- US: hidden since 2026-12-05. Its projects, history and stars are still in the database, under its own map. With only
+  one map the sheet dropdown doesn't show, and an old `?sheet=us` link opens Texas. To bring it back: in the database run
+  `UPDATE maps SET hidden_at = NULL WHERE key = 'us'`, and uncomment the `us` line in `SHEETS` in `index.html`. A map with
+  `hidden_at` set is left out of the dropdown, Manage Access and the $1B emails, and the API won't open it.
 
 The sheet needs an `Address` column. A name column can be `Name` or `Project Name`; a tier column can be `Tier / Priority` or `Tier`. An Address written as `lat, lng` (e.g. `31.80693, -106.6574`) is used as the pin location directly.
 

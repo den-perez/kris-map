@@ -186,6 +186,24 @@ tick
 check "import after all that"     "$(count)" "$((N1 + 2))"
 mapsin() { grep -A3 "project: $1\$" "$T/log" | sed -n 's/^Text: //p' | xargs cat | grep -o 'sheet=[a-z]*' | sort -u | tr '\n' ,; }
 check "import: right map in link" "[$(mapsin 'Imported Texas')]" '[sheet=texas,]'
+# A hidden map (maps.hidden_at) doesn't show anywhere, but its projects and people's access to it are kept
+ntx() { db "SELECT count(*) AS n FROM projects WHERE map_id = 2" | grep -o '"n": [0-9]*' | grep -o '[0-9]*$'; }
+NTX=$(ntx)
+db "UPDATE maps SET hidden_at = datetime('now') WHERE id = 2" >/dev/null
+TX="localhost:$PORT/projects?company=texdirt&map=texas"
+check "hidden: won't open"         "$(curl -s -H "$ED" "$TX")" '"error":"not allowed","email":"ed@x.com","maps":[{"key":"us","name":"US"}]'
+check "hidden: not even for admin" "$(curl -s -H "$AD" "$TX")" '"error":"not allowed"'
+check "hidden: not in switcher"    "$(curl -s -H "$VI" "$U")" '"maps":[{"key":"us","name":"US"}],'
+check "hidden: not in Manage Access" "$(curl -s -H "$AD" "$M")" '"maps":[{"key":"us","name":"US"}],"members"'
+curl -s -H "$AD" -X POST -d "$(withmaps ed@x.com editor '["us"]')" "$M" >/dev/null
+check "hidden: ticking keeps access" "$(db "SELECT count(*) AS n FROM map_access WHERE user_id = 1 AND map_id = 2")" '"n": 1'
+N2=$(count)
+db "INSERT INTO projects (company_id, map_id, name, value_usd) VALUES (1, 2, 'Hidden Big', 8000000000)" >/dev/null
+tick
+check "hidden: no email"           "$(count)" "$N2"
+check "hidden: projects kept"      "[$(ntx)]" "[$((NTX + 1))]"
+db "UPDATE maps SET hidden_at = NULL WHERE id = 2" >/dev/null
+check "unhidden: opens again"      "$(curl -s -H "$ED" "$TX")" '"role":"editor","maps":[{"key":"us","name":"US"},{"key":"texas","name":"Texas"}]'
 check "preflight"         "$(curl -s -i -X OPTIONS "$U" | tr -d '\r')" 'Access-Control-Allow-Methods: GET, POST, PATCH, DELETE'
 C="localhost:$PORT/contact"
 check "contact saves"       "$(curl -s -X POST -d '{"name":"Pat","email":"pat@x.com","message":"Hi"}' "$C")" '{"ok":true}'

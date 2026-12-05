@@ -646,7 +646,7 @@ darkQuery.addEventListener('change', applyTheme);
 // database's map names once it answers.
 const SHEETS = [
   ['texas', 'Texas'],
-  ['us',     'US'],
+  // ['us', 'US'], // hidden 2026-12-05: its projects are kept in the database (maps.hidden_at); uncomment to bring it back
 ];
 
 const params = new URLSearchParams(location.search);
