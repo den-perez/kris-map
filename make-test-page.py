@@ -7,8 +7,9 @@ def swap(old, new):
     s = s.replace(old, new)
 
 swap('<title>Project</title>', '<title>TEST Project</title>')
-swap('document.title = `Project`;\n  labelToggle', 'document.title = `TEST Project`;\n  labelToggle')
-swap('document.title = `Project`;\n', 'document.title = `TEST Project`;\n')
+# The page sets its title in two places: when the map names arrive (indented, inside apiMaps) and once at load.
+swap('  document.title = `Project`;\n}', '  document.title = `TEST Project`;\n}')
+swap('\ndocument.title = `Project`;\n', '\ndocument.title = `TEST Project`;\n')
 # Own storage, so the test page can't sign you out of the live map or overwrite its saved copy (same site).
 swap("<script>\n// Not inside other sites' pages", """<script>
 // TEST COPY (made by make-test-page.py): every saved key is prefixed "test:" so it never touches the live map's.
